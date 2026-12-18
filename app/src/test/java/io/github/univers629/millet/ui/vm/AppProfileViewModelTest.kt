@@ -8,6 +8,7 @@ import io.github.univers629.millet.core.DiagnosisSeverity
 import io.github.univers629.millet.core.PolicyFlag
 import io.github.univers629.millet.core.PolicyTemplate
 import io.github.univers629.millet.core.RootHelper
+import io.github.univers629.millet.core.Tx
 import io.github.univers629.millet.ipc.PowerKeeperBinderClient
 import io.github.univers629.millet.ui.MainDispatcherRule
 import io.github.univers629.millet.ui.data.InMemorySharedPreferences
@@ -202,7 +203,7 @@ class AppProfileViewModelTest {
     @Test
     fun resolveSystemBatteryPolicyLabelDistinguishesUnrestrictedMessageDozeAndAospWhitelist() {
         assertEquals(
-            "无限制（系统将跳过常规冻结）",
+            Tx.of("policy_sys_battery_no_restrict"),
             resolveSystemBatteryPolicyLabel(
                 noRestrict = true,
                 ignoringBatteryOptimizations = true,
@@ -210,7 +211,7 @@ class AppProfileViewModelTest {
             )
         )
         assertEquals(
-            "深睡网络可达（仅 AOSP 白名单，不影响正常墓碑冻结）",
+            Tx.of("policy_sys_battery_message_doze"),
             resolveSystemBatteryPolicyLabel(
                 noRestrict = false,
                 ignoringBatteryOptimizations = true,
@@ -218,7 +219,7 @@ class AppProfileViewModelTest {
             )
         )
         assertEquals(
-            "已忽略电池优化（AOSP 白名单）",
+            Tx.of("policy_sys_battery_ignoring_opt"),
             resolveSystemBatteryPolicyLabel(
                 noRestrict = false,
                 ignoringBatteryOptimizations = true,
@@ -226,7 +227,7 @@ class AppProfileViewModelTest {
             )
         )
         assertEquals(
-            "智能优化（未设为无限制）",
+            Tx.of("policy_sys_battery_smart"),
             resolveSystemBatteryPolicyLabel(
                 noRestrict = false,
                 ignoringBatteryOptimizations = false,
@@ -259,21 +260,21 @@ class AppProfileViewModelTest {
         val collector = launch { vm.uiState.collect() }
         testScheduler.advanceUntilIdle()
 
-        assertEquals("已忽略电池优化（AOSP 白名单）", vm.uiState.value.systemPolicyLabel)
+        assertEquals(Tx.of("policy_sys_battery_ignoring_opt"), vm.uiState.value.systemPolicyLabel)
 
         vm.setMessageApp(true)
         testScheduler.advanceUntilIdle()
-        assertEquals("深睡网络可达（仅 AOSP 白名单，不影响正常墓碑冻结）", vm.uiState.value.systemPolicyLabel)
+        assertEquals(Tx.of("policy_sys_battery_message_doze"), vm.uiState.value.systemPolicyLabel)
 
         // 同时开启强制冻结时仍保持深睡网络可达文案
         vm.setForceFreeze(true)
         testScheduler.advanceUntilIdle()
-        assertEquals("深睡网络可达（仅 AOSP 白名单，不影响正常墓碑冻结）", vm.uiState.value.systemPolicyLabel)
+        assertEquals(Tx.of("policy_sys_battery_message_doze"), vm.uiState.value.systemPolicyLabel)
 
         // 开启忽略网络唤醒（互斥关闭消息应用）后回落为普通 AOSP 白名单文案
         vm.setIgnoreNetworkWake(true)
         testScheduler.advanceUntilIdle()
-        assertEquals("已忽略电池优化（AOSP 白名单）", vm.uiState.value.systemPolicyLabel)
+        assertEquals(Tx.of("policy_sys_battery_ignoring_opt"), vm.uiState.value.systemPolicyLabel)
 
         collector.cancel()
         repoScope.cancel()

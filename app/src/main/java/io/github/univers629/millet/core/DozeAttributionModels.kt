@@ -4,10 +4,10 @@ package io.github.univers629.millet.core
  * 深度睡眠（Doze）期间 UID CPU 耗时的底层采集来源。
  */
 enum class CpuStatSource(val wireKey: String, val label: String) {
-    NONE("none", "未采样"),
-    KERNEL_READER("ebpf", "系统 UID 内核统计"),
-    PROC_UID_STAT("proc_uid", "/proc UID 统计"),
-    CGROUP_CPU_STAT("cgroup_v2", "CGroup CPU 统计");
+    NONE("none", Tx.of("stats_cpu_source_none")),
+    KERNEL_READER("ebpf", Tx.of("stats_cpu_source_kernel")),
+    PROC_UID_STAT("proc_uid", Tx.of("stats_cpu_source_proc_uid")),
+    CGROUP_CPU_STAT("cgroup_v2", Tx.of("stats_cpu_source_cgroup"));
 
     companion object {
         fun fromWireKey(key: String?): CpuStatSource =

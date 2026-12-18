@@ -1,8 +1,10 @@
 package io.github.univers629.millet.ui.vm
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.univers629.millet.R
 import io.github.univers629.millet.ui.data.RuntimeAndAppsRepository
 import io.github.univers629.millet.ui.screen.RunningProcessUiModel
 import kotlinx.coroutines.CoroutineDispatcher
@@ -16,12 +18,12 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class ProcessFilterMode(val label: String) {
-    ALL("全部"),
-    FROZEN("已冻结"),
-    RUNNING("运行中"),
-    PARTIAL("部分冻结"),
-    UNKNOWN("待确认"),
+enum class ProcessFilterMode(@StringRes val labelRes: Int) {
+    ALL(R.string.main_filter_all),
+    FROZEN(R.string.main_frozen),
+    RUNNING(R.string.main_running),
+    PARTIAL(R.string.main_partially_frozen),
+    UNKNOWN(R.string.main_proc_filter_unknown),
 }
 
 @Immutable
@@ -96,7 +98,7 @@ class ProcessListViewModel(
                 proc.packageName.contains(q, ignoreCase = true) ||
                 proc.uid.toString().contains(q) ||
                 proc.pids.any { it.toString().contains(q) } ||
-                (proc.isDualApp && "双开".contains(q))
+                (proc.isDualApp && ("双开".contains(q) || "dual".contains(q, ignoreCase = true)))
             if (queryMatch) {
                 filtered.add(proc)
             }

@@ -40,6 +40,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import io.github.univers629.millet.R
+import io.github.univers629.millet.ui.util.txt
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -149,16 +153,16 @@ fun ProcessListContent(
             BlurredBar(backdrop, blurActive) {
                 MilletTopAppBar(
                     color = barColor,
-                    title = "进程列表 (${filteredProcesses.size})",
+                    title = stringResource(R.string.main_proc_title, filteredProcesses.size),
                     actions = {
                         BarIconButton(
                             icon = MiuixIcons.Symbol.Refresh,
-                            contentDescription = "刷新进程列表",
+                            contentDescription = stringResource(R.string.main_proc_cd_refresh),
                             onClick = onRefresh,
                         )
                         BarIconButton(
                             icon = MiuixIcons.Symbol.MoreCircle,
-                            contentDescription = "更多操作",
+                            contentDescription = stringResource(R.string.main_more_actions),
                             onClick = { showTopPopup = true },
                             holdDownState = showTopPopup,
                             anchor = menuAnchor,
@@ -172,7 +176,11 @@ fun ProcessListContent(
                     anchor = menuAnchor,
                     onDismissRequest = { showTopPopup = false },
                     content = {
-                        val menuItems = listOf("一键解冻全部应用", "重新扫描进程", if (showSystemApps) "隐藏系统应用" else "显示系统应用")
+                        val menuItems = listOf(
+                            stringResource(R.string.main_proc_menu_thaw_all),
+                            stringResource(R.string.main_proc_menu_rescan),
+                            stringResource(if (showSystemApps) R.string.main_hide_system_apps else R.string.main_show_system_apps),
+                        )
                         menuItems.forEachIndexed { idx, text ->
                             MilletMenuItem(
                                 text = text,
@@ -228,7 +236,7 @@ fun ProcessListContent(
                         MiuixCapsuleSearchBar(
                             query = searchQuery,
                             onQueryChange = onSearchQueryChange,
-                            placeholder = "搜索进程名称、包名或 PID/UID...",
+                            placeholder = stringResource(R.string.main_proc_search_placeholder),
                             horizontalPadding = 0.dp,
                             topPadding = 4.dp,
                             // 搜索栏的语义边界比视觉胶囊高约 1.3dp，补 1dp 让「搜索→筛选」
@@ -241,8 +249,8 @@ fun ProcessListContent(
                     item(key = "apps_entry") {
                         Card(modifier = Modifier.fillMaxWidth()) {
                             ArrowPreference(
-                                title = "应用策略",
-                                summary = "为单个应用配置冻结、唤醒与保护策略",
+                                title = stringResource(R.string.main_app_policies),
+                                summary = stringResource(R.string.main_proc_apps_entry_summary),
                                 startAction = {
                                     Icon(
                                         painter = rememberSymbolPainter(MiuixIcons.Symbol.SecurityStatus),
@@ -261,11 +269,15 @@ fun ProcessListContent(
                     // 3. 状态筛选（下拉，避免与切页手势冲突）
                     if (snapshotUnavailable) {
                         item {
-                            BasicComponent(title = "进程快照不可用", summary = "显示上次结果；请检查模块连接后刷新，旧结果不代表当前状态。")
+                            BasicComponent(
+                                title = stringResource(R.string.main_proc_snapshot_unavailable_title),
+                                summary = stringResource(R.string.main_proc_snapshot_unavailable_summary),
+                            )
                         }
                     }
                     item(key = "process_filter") {
-                        val filterItems = remember(totalProcessCount, frozenCount, runningCount, partialCount) {
+                        val filterLabels = ProcessFilterMode.entries.map { stringResource(it.labelRes) }
+                        val filterItems = remember(totalProcessCount, frozenCount, runningCount, partialCount, filterLabels) {
                             ProcessFilterMode.entries.map { mode ->
                                 val count = when (mode) {
                                     ProcessFilterMode.ALL -> totalProcessCount
@@ -275,13 +287,13 @@ fun ProcessListContent(
                                     ProcessFilterMode.UNKNOWN ->
                                         (totalProcessCount - frozenCount - runningCount - partialCount).coerceAtLeast(0)
                                 }
-                                "${mode.label} ($count)"
+                                "${filterLabels[mode.ordinal]} ($count)"
                             }
                         }
                         // 下拉选择代替横向胶囊条：不再与左右切页手势争抢横向拖动
                         Card(modifier = Modifier.fillMaxWidth()) {
                             MilletDropdownPreference(
-                                title = "筛选",
+                                title = stringResource(R.string.main_proc_filter_title),
                                 items = filterItems,
                                 selectedIndex = filterIndex.coerceIn(0, ProcessFilterMode.entries.lastIndex),
                                 onSelectedIndexChange = onFilterIndexChange,
@@ -292,7 +304,7 @@ fun ProcessListContent(
                     // 3. 进程卡片列表
                     if (uiState.isInitialLoading) {
                         item(key = "process_loading", contentType = "loading") {
-                            ListLoadingIndicator(label = "正在扫描活跃进程…")
+                            ListLoadingIndicator(label = stringResource(R.string.main_proc_scanning))
                         }
                     } else if (filteredProcesses.isEmpty()) {
                         item(key = "process_empty") {
@@ -308,8 +320,15 @@ fun ProcessListContent(
                                 showIndication = true
                             ) {
                                 BasicComponent(
-                                    title = if (snapshotUnavailable) "暂时无法获取进程" else if (totalProcessCount == 0) "暂无活跃应用进程" else "未找到匹配的进程",
-                                    summary = if (totalProcessCount == 0) "点击此卡片或右上角刷新按钮重新扫描" else "点击重置搜索与分类"
+                                    title = stringResource(
+                                        if (snapshotUnavailable) R.string.main_proc_empty_unavailable
+                                        else if (totalProcessCount == 0) R.string.main_proc_empty_none
+                                        else R.string.main_proc_empty_no_match
+                                    ),
+                                    summary = stringResource(
+                                        if (totalProcessCount == 0) R.string.main_proc_empty_rescan_hint
+                                        else R.string.main_tap_reset_search_filter
+                                    )
                                 )
                             }
                         }
@@ -342,11 +361,13 @@ private fun ProcessItemRowCard(
     nextIconPainter: Painter,
     onClick: () -> Unit,
 ) {
-    val descText = remember(proc.processCount, proc.frozenCount, proc.formattedMemSize) {
+    val processCountText = pluralStringResource(R.plurals.main_proc_count, proc.processCount, proc.processCount)
+    val frozenCountText = pluralStringResource(R.plurals.main_proc_frozen_count, proc.frozenCount, proc.frozenCount)
+    val descText = remember(processCountText, frozenCountText, proc.frozenCount, proc.formattedMemSize) {
         buildString {
-            append("${proc.processCount}个进程")
+            append(processCountText)
             if (proc.frozenCount > 0) {
-                append(" · ${proc.frozenCount}个已冻结")
+                append(" · $frozenCountText")
             }
             if (proc.formattedMemSize.isNotEmpty()) {
                 append(" · ${proc.formattedMemSize}")
@@ -399,24 +420,24 @@ private fun ProcessItemRowCard(
             ) {
                 if (proc.isDualApp) {
                     StatusTagMiuix(
-                        label = "双开",
+                        label = stringResource(R.string.main_tag_dual),
                         backgroundColor = colorScheme.tertiaryContainer,
                         contentColor = colorScheme.onTertiaryContainer
                     )
                 }
                 if (proc.isFrozen) {
                     StatusTagMiuix(
-                        label = "已冻结",
+                        label = stringResource(R.string.main_frozen),
                         backgroundColor = colorScheme.primary,
                         contentColor = colorScheme.onPrimary
                     )
                 } else {
                     StatusTagMiuix(
                         label = when {
-                            proc.frozenCount > 0 && proc.unknownCount > 0 -> "部分冻结 · 其余未知"
-                            proc.frozenCount > 0 -> "部分冻结"
-                            proc.unknownCount > 0 -> "状态未知"
-                            else -> "运行中"
+                            proc.frozenCount > 0 && proc.unknownCount > 0 -> stringResource(R.string.main_proc_partial_rest_unknown)
+                            proc.frozenCount > 0 -> stringResource(R.string.main_partially_frozen)
+                            proc.unknownCount > 0 -> stringResource(R.string.main_proc_state_unknown)
+                            else -> stringResource(R.string.main_running)
                         },
                         backgroundColor = colorScheme.secondaryContainerVariant,
                         contentColor = colorScheme.onSecondaryContainerVariant
@@ -425,7 +446,7 @@ private fun ProcessItemRowCard(
                 if (proc.isFrozen) {
                     if (proc.freezerTypes.isEmpty()) {
                         StatusTagMiuix(
-                            label = "冻结方式未知",
+                            label = stringResource(R.string.main_proc_freeze_mode_unknown),
                             backgroundColor = colorScheme.secondaryContainerVariant,
                             contentColor = colorScheme.onSecondaryContainerVariant
                         )
@@ -433,7 +454,7 @@ private fun ProcessItemRowCard(
                         for (fType in proc.freezerTypes) {
                             val modeColor = FreezeModeLabels.colorHex(fType)
                             StatusTagMiuix(
-                                label = FreezeModeLabels.shortLabel(fType),
+                                label = txt(FreezeModeLabels.shortLabel(fType)),
                                 backgroundColor = if (modeColor != null) {
                                     Color(modeColor)
                                 } else {
@@ -451,7 +472,7 @@ private fun ProcessItemRowCard(
             }
             Icon(
                 painter = nextIconPainter,
-                contentDescription = "查看详情与进程列表",
+                contentDescription = stringResource(R.string.main_proc_cd_details),
                 tint = colorScheme.onSurfaceVariantSummary.copy(alpha = 0.5f),
                 modifier = Modifier
                     .padding(start = 4.dp)

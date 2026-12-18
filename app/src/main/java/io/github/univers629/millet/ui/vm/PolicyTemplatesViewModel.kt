@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.univers629.millet.core.OomProtectLevel
 import io.github.univers629.millet.core.PolicyFlag
+import io.github.univers629.millet.core.Tx
 import io.github.univers629.millet.core.PolicyTemplate
 import io.github.univers629.millet.ui.data.PolicyDerivedSnapshot
 import io.github.univers629.millet.ui.data.PolicyRepository
@@ -122,12 +123,18 @@ internal fun formatPolicyStateLabel(
     oomLevel: OomProtectLevel,
     templates: List<PolicyTemplate>,
 ): String {
-    if (flags.isEmpty()) return if (oomLevel == OomProtectLevel.OFF) "未配置" else "仅后台留存（${oomLevel.shortLabel}）"
+    if (flags.isEmpty()) {
+        return if (oomLevel == OomProtectLevel.OFF) {
+            Tx.of("policy_describe_none")
+        } else {
+            Tx.of("policy_state_oom_only", oomLevel.shortLabel)
+        }
+    }
     val matched = templates.firstOrNull { it.matches(flags, oomLevel) }
     return if (matched != null) {
-        "当前：${matched.name}"
+        Tx.of("policy_state_current", matched.name)
     } else {
-        "当前：自定义组合（${PolicyFlag.describe(flags, oomLevel.takeIf { it != OomProtectLevel.OFF })}）"
+        Tx.of("policy_state_current_custom", PolicyFlag.describe(flags, oomLevel.takeIf { it != OomProtectLevel.OFF }))
     }
 }
 

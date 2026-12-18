@@ -60,10 +60,13 @@ class DozeLiveStateTest {
             blockingConstraints = 2,
             blockerNames = listOf("alarm", "signal")
         )
-        assertEquals("当前 INACTIVE · 阻塞 2（alarm、signal）", blocked.summarySuffix())
+        assertEquals(
+            Tx.plural("stats_doze_live_summary_blocked_named", 2, "INACTIVE", "alarm, signal"),
+            blocked.summarySuffix()
+        )
 
         val free = liveState(DozeLiveState.STATE_IDLE).copy(blockingConstraints = 0)
-        assertEquals("当前 IDLE", free.summarySuffix())
+        assertEquals(Tx.of("stats_doze_live_summary", "IDLE"), free.summarySuffix())
     }
 
     @Test

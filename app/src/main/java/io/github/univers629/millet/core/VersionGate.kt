@@ -80,11 +80,12 @@ object VersionGate {
     fun describeRom(): String {
         val romLabel = when {
             isMiui14 -> "MIUI 14"
-            miOsVersionName.isNotBlank() -> "澎湃 $miOsVersionName"
+            miOsVersionName.isNotBlank() -> Tx.of("hookcheck_rom_hyperos", miOsVersionName)
             miuiVersionName.isNotBlank() -> "MIUI $miuiVersionName"
-            else -> "未知 ROM"
+            else -> Tx.of("hookcheck_rom_unknown")
         }
-        return "$romLabel (Android $androidRelease · SDK $sdkInt)"
+        // 返回 Tx 编码串（UI 侧需经 txt() 解析）；romLabel 作为一层嵌套参数。
+        return Tx.of("hookcheck_rom_description", romLabel, androidRelease, sdkInt)
     }
 
     /**

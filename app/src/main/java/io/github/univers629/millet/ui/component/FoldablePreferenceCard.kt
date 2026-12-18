@@ -1,4 +1,6 @@
 package io.github.univers629.millet.ui.component
+import io.github.univers629.millet.R
+import androidx.compose.ui.res.stringResource
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -168,7 +170,7 @@ private fun FoldablePreferenceSectionImpl(
         endActions = {
             Icon(
                 painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
-                contentDescription = if (expanded) "收起" else "展开",
+                contentDescription = if (expanded) stringResource(R.string.shell_collapse) else stringResource(R.string.shell_expand),
                 tint = colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier
                     .align(Alignment.CenterVertically)

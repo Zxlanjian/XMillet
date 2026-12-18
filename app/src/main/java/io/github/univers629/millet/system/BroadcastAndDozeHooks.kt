@@ -35,6 +35,7 @@ import io.github.univers629.millet.core.PrefReader
 import io.github.univers629.millet.core.PrefsDefaults
 import io.github.univers629.millet.core.PrefsKeys
 import io.github.univers629.millet.core.PrefsSnapshot
+import io.github.univers629.millet.core.Tx
 import io.github.univers629.millet.core.VersionGate
 import java.io.File
 import java.io.PrintWriter
@@ -1267,10 +1268,24 @@ object BroadcastAndDozeHooks {
      * 这里保留状态值、阻塞约束与 ROM 原文，去掉换行并截断，避免占满提示位。
      */
     private fun deepDozeFailureText(out: String, state: Int?, blockers: String): String {
-        val reason = out.trim().replace(Regex("[\\r\\n]+"), " ").take(110)
-        val stateText = if (state == null) "状态未知" else "停在 state=$state"
-        val head = if (reason.isEmpty()) stateText else "$stateText：$reason"
-        return if (blockers.isEmpty()) head else "$head｜约束：$blockers"
+        // 返回 Tx 编码串，由 App 侧按当前语言解析。DozeDiagnostics 会截断到 160 字符，
+        // 因此资源键保持简短、ROM 原文放在最后一个参数，截断时只会缩短原文而不会丢参数。
+        val reason = out.trim().replace(Regex("[\\r\\n]+"), " ").take(80)
+        val blockerText = blockers.take(36)
+        // 扁平键（不嵌套 Tx），以便 UI 侧还能把整段再作为一层参数嵌入其它文案。
+        // 前缀 s = 已知 state（参数 1），u = 状态未知；后缀 b = 约束，r = ROM 原文。
+        val args = ArrayList<Any>(3)
+        val key = StringBuilder(if (state == null) "diag_doze_fail_u" else "diag_doze_fail_s")
+        if (state != null) args.add(state)
+        if (blockerText.isNotEmpty()) {
+            key.append("_b")
+            args.add(blockerText)
+        }
+        if (reason.isNotEmpty()) {
+            key.append("_r")
+            args.add(reason)
+        }
+        return Tx.of(key.toString(), *args.toTypedArray())
     }
 
     /** 记录当前阻塞约束并返回可读摘要，便于定位 ROM 侧是谁拦住了 force-idle。 */

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="xposed_description">Module d\'amélioration du mécanisme officiel de mise en sommeil Millet de Xiaomi : prend le contrôle des politiques de gel et d\'économie d\'énergie, avec journaux et statistiques</string>
+</resources>

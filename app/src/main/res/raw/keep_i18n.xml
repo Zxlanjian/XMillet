@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- core.Tx / TxResolver 通过 getIdentifier 按名称引用字符串与复数资源：
+     全部保留，避免 release 构建的资源压缩将其移除。 -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@string/*,@plurals/*" />

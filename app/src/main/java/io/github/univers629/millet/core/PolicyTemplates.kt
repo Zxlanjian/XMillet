@@ -29,52 +29,50 @@ enum class PolicyFlag(
 ) {
     WHITE(
         PrefsKeys.WHITE_APP_SET,
-        "免冻白名单",
-        "永不冻结；主用户应用会同步把系统省电策略设为无限制",
+        Tx.of("policy_flag_white_label"),
+        Tx.of("policy_flag_white_summary"),
         PolicyRole.EXCLUSIVE_EXEMPTION,
     ),
     MESSAGE(
         PrefsKeys.MESSAGE_APP_SET,
-        "消息应用",
-        "冻结态保留长连接并在收到推送或切网时短暂解冻处理消息；" +
-            "把系统推送服务（Google Play 服务）加进来则保持其不冻结，息屏也能收到 FCM 推送",
+        Tx.of("policy_flag_message_label"),
+        Tx.of("policy_flag_message_summary"),
         PolicyRole.SOFT_EXEMPTION,
     ),
     NOT_FREEZE_FGS(
         PrefsKeys.NOT_FREEZE_WHEN_HAS_FGS_SET,
-        "前台服务时不冻结",
-        "检测到活跃前台服务（播放、导航、下载）时阻止冻结",
+        Tx.of("policy_flag_not_freeze_fgs_label"),
+        Tx.of("policy_flag_not_freeze_fgs_summary"),
         PolicyRole.SOFT_EXEMPTION,
     ),
     FORCE_FREEZE(
         PrefsKeys.FORCE_FREEZE_SET,
-        "强制冻结",
-        "向官方请求冻结，低延迟视频解码、前台服务、按需下载等软保护不再生效",
+        Tx.of("policy_flag_force_freeze_label"),
+        Tx.of("policy_flag_force_freeze_summary"),
         PolicyRole.FORCE_ROOT,
     ),
     BLOCK_THAW(
         PrefsKeys.BLOCK_THAW_SET,
-        "禁止后台解冻",
-        "仅放行前台打开，并全天候延后该冻结应用的非闹钟 Alarm（依附强制冻结）",
+        Tx.of("policy_flag_block_thaw_label"),
+        Tx.of("policy_flag_block_thaw_summary"),
         PolicyRole.FORCE_DEPENDENT,
     ),
     FORBID_SYNC(
         PrefsKeys.FORBID_SYNC_BINDER_SET,
-        "阻止同步 Binder 唤醒",
-        "拦截 Sync Binder 与 MilletHandler 唤醒（依附强制冻结）；" +
-            "Check Binder 是系统因在途 Binder 事务发起的保护性解冻，拦截后调用方可能等待 5 秒超时",
+        Tx.of("policy_flag_forbid_sync_label"),
+        Tx.of("policy_flag_forbid_sync_summary"),
         PolicyRole.FORCE_DEPENDENT,
     ),
     IGNORE_NETWORK_WAKE(
         PrefsKeys.IGNORE_NETWORK_WAKE_SET,
-        "忽略网络唤醒",
-        "推送与网络变化不再唤醒，消息会延迟到手动打开（依附强制冻结）",
+        Tx.of("policy_flag_ignore_network_wake_label"),
+        Tx.of("policy_flag_ignore_network_wake_summary"),
         PolicyRole.FORCE_DEPENDENT,
     ),
     DOWNLOAD_PROTECT(
         PrefsKeys.DOWNLOAD_PROTECT_SET,
-        "按需下载防误冻",
-        "准备冻结时采样双向网速，≥ 100 KB/s 时暂缓冻结防断流",
+        Tx.of("policy_flag_download_protect_label"),
+        Tx.of("policy_flag_download_protect_summary"),
         PolicyRole.SOFT_EXEMPTION,
     );
 
@@ -91,17 +89,35 @@ enum class PolicyFlag(
 
         fun toMask(flags: Set<PolicyFlag>): Int = flags.fold(0) { acc, flag -> acc or flag.bit }
 
-        /** 按枚举顺序输出中文标签，供摘要行使用。 */
-        fun describe(flags: Set<PolicyFlag>, oomLevel: OomProtectLevel? = null): String {
+        /** 组合描述的最大片段数（八项策略 + OOM 后缀），对应 `policy_describe_join_1..9` 资源。 */
+        const val MAX_DESCRIBE_PARTS = 9
+
+        /**
+         * 按枚举顺序输出标签片段（均为无参 [Tx] 编码串），供摘要行使用。
+         */
+        fun describeParts(flags: Set<PolicyFlag>, oomLevel: OomProtectLevel? = null): List<String> {
             val base = entries.filter { it in flags }.map { it.label }
             val oomSuffix = when (oomLevel) {
                 null -> null
-                OomProtectLevel.OFF -> if (PolicyFlag.WHITE in flags) null else "默认留存"
-                OomProtectLevel.MODERATE -> "留存中优先"
-                OomProtectLevel.STRONG -> "留存高优先"
+                OomProtectLevel.OFF -> if (PolicyFlag.WHITE in flags) null else Tx.of("policy_describe_oom_default")
+                OomProtectLevel.MODERATE -> Tx.of("policy_describe_oom_moderate")
+                OomProtectLevel.STRONG -> Tx.of("policy_describe_oom_strong")
             }
-            val parts = if (oomSuffix != null) base + oomSuffix else base
-            return if (parts.isEmpty()) "未配置" else parts.joinToString(" · ")
+            return if (oomSuffix != null) base + oomSuffix else base
+        }
+
+        /**
+         * 组合摘要（[Tx] 编码，UI 侧用 `txt()` 解析）：片段以「 · 」连接，无片段时为「未配置」。
+         *
+         * 片段都是无参 Tx，所以本结果可再作为一层 Tx 参数嵌套（解析器支持无参叶子的多层嵌套）。
+         */
+        fun describe(flags: Set<PolicyFlag>, oomLevel: OomProtectLevel? = null): String {
+            val parts = describeParts(flags, oomLevel).take(MAX_DESCRIBE_PARTS)
+            return if (parts.isEmpty()) {
+                Tx.of("policy_describe_none")
+            } else {
+                Tx.of("policy_describe_join_${parts.size}", *parts.toTypedArray())
+            }
         }
     }
 }
@@ -299,48 +315,51 @@ object PolicyTemplatePresets {
     val ALL: List<PolicyTemplate> = listOf(
         PolicyTemplate(
             id = "builtin_unrestricted",
-            name = "完全放行",
+            name = Tx.of("policy_tpl_unrestricted_name"),
             flags = setOf(PolicyFlag.WHITE),
-            description = "永不冻结并清除后台留存覆写。适合输入法、桌面插件、自动化工具等必须常驻的应用；主用户应用会同步系统省电策略为无限制。",
+            description = Tx.of("policy_tpl_unrestricted_description"),
             builtIn = true,
             oomLevel = OomProtectLevel.OFF,
         ),
         PolicyTemplate(
             id = "builtin_message",
-            name = "消息保活",
+            name = Tx.of("policy_tpl_message_name"),
             flags = setOf(PolicyFlag.MESSAGE),
-            description = "正常冻结，保留长连接并在收到推送或切网时短暂解冻处理消息。适合聊天、邮件、待办提醒等需要及时接收消息的应用。",
+            description = Tx.of("policy_tpl_message_description"),
             builtIn = true,
         ),
         PolicyTemplate(
             id = "builtin_force_message",
-            name = "强冻消息唤醒",
+            name = Tx.of("policy_tpl_force_message_name"),
             flags = setOf(
                 PolicyFlag.FORCE_FREEZE,
                 PolicyFlag.BLOCK_THAW,
                 PolicyFlag.FORBID_SYNC,
                 PolicyFlag.MESSAGE,
             ),
-            description = "离开前台快速冻结，压制同步 Binder、后台服务等非消息唤醒；保留深睡网络、长连接保活、内核网络包与官方推送唤醒，保障息屏与深睡下消息和来电秒冻秒解。",
+            description = Tx.of("policy_tpl_force_message_description"),
             builtIn = true,
-            badge = "新",
+            badge = Tx.of("policy_tpl_badge_new"),
         ),
         PolicyTemplate(
             id = "builtin_offline",
-            name = "离线冻结",
+            name = Tx.of("policy_tpl_offline_name"),
             flags = setOf(
                 PolicyFlag.FORCE_FREEZE,
                 PolicyFlag.BLOCK_THAW,
                 PolicyFlag.FORBID_SYNC,
                 PolicyFlag.IGNORE_NETWORK_WAKE,
             ),
-            description = "强制冻结并压制后台解冻、同步 Binder，同时忽略网络唤醒并全天候延后自身非闹钟 Alarm，冻结持续到手动打开或系统级 FCM/MiPush 广播到达。",
+            description = Tx.of("policy_tpl_offline_description"),
             builtIn = true,
         ),
     )
 
     /**
      * 1.6.0 起从内置列表移除的预设。
+     *
+     * 名称刻意保持中文原文且不做本地化：它们只用于迁移时物化为「用户自定义模板」的名称
+     * （按用户自定义名称持久化、并以名称比对保证迁移幂等），不再作为内置模板展示。
      *
      * 不从升级用户的模板列表里凭空消失：[RetiredTemplateMigration] 会在配置页首次打开时，
      * 把仍在使用这些组合的应用对应的模板迁成自定义模板。
@@ -448,7 +467,7 @@ object PolicyTemplateCodec {
         id = id,
         name = name,
         flags = flags,
-        description = "自定义组合：${PolicyFlag.describe(flags, oomLevel)}",
+        description = Tx.of("policy_tpl_custom_description", PolicyFlag.describe(flags, oomLevel)),
         builtIn = false,
         oomLevel = oomLevel,
     )

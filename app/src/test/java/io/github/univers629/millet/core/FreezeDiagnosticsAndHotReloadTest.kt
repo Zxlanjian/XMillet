@@ -80,7 +80,7 @@ class FreezeDiagnosticsAndHotReloadTest {
             romRecognized = true,
         )
         assertEquals(HomeStatusLevel.INACTIVE, homeStatus.level)
-        assertEquals("检测到冲突模块或属性 · 点击查看检测", homeStatus.modeLabel)
+        assertEquals(Tx.of("main_home_mode_conflict"), homeStatus.modeLabel)
     }
 
     @Test
@@ -149,7 +149,7 @@ class FreezeDiagnosticsAndHotReloadTest {
             romRecognized = true,
         )
         assertEquals(HomeStatusLevel.PARTIAL, homeStatus.level)
-        assertEquals("检测到潜在冲突模块 · 点击查看检测", homeStatus.modeLabel)
+        assertEquals(Tx.of("main_home_mode_potential_conflict"), homeStatus.modeLabel)
     }
 
     @Test
@@ -180,7 +180,7 @@ class FreezeDiagnosticsAndHotReloadTest {
         assertEquals("DYNAMIC_ISLAND", AppFreezeDiagnosisCodec.filterMaskToReasonName(33554432))
 
         val (title, _, severity) = AppFreezeDiagnosisCodec.translateOfficialReason("cloudwhite")
-        assertTrue(title.contains("云墓碑白名单"))
+        assertEquals(Tx.of("diag_official_cloudwhite_title"), title)
         assertEquals(DiagnosisSeverity.BLOCKER, severity)
 
         for (code in listOf(
@@ -192,7 +192,10 @@ class FreezeDiagnosticsAndHotReloadTest {
             "APP_FUNCTION",
         )) {
             val (translated, _, _) = AppFreezeDiagnosisCodec.translateOfficialReason(code)
-            assertFalse("Expected dedicated translation for $code", translated.startsWith("官方拒冻码："))
+            assertFalse(
+                "Expected dedicated translation for $code",
+                translated == Tx.of("diag_official_unknown_title", code),
+            )
         }
 
         val original = AppFreezeDiagnosisReport(
@@ -234,6 +237,22 @@ class FreezeDiagnosticsAndHotReloadTest {
         assertFalse(decoded.items[0].detail.contains('\n'))
         assertEquals("改为智能限制后台运行", decoded.items[0].suggestion)
         assertEquals(null, decoded.items[1].suggestion)
+
+        // Tx 编码的标题 / 详情（含参数分隔符与一层嵌套）必须原样穿过编解码器。
+        val (txTitle, txDetail, _) = AppFreezeDiagnosisCodec.translateOfficialReason("top_app")
+        val txReport = original.copy(
+            items = listOf(
+                AppFreezeDiagnosisItem(
+                    code = "official_reason_top_app",
+                    severity = DiagnosisSeverity.ACTIVE,
+                    title = Tx.of("diag_recent_official_title", txTitle),
+                    detail = Tx.of("diag_detail_source_age", txDetail, "AurogonFilter", AppFreezeDiagnosisCodec.formatAge(12_000L)),
+                    suggestion = Tx.of("diag_active_fgs_suggestion", ""),
+                ),
+            ),
+        )
+        val txDecoded = AppFreezeDiagnosisCodec.decode(AppFreezeDiagnosisCodec.encode(txReport))!!
+        assertEquals(txReport.items, txDecoded.items)
     }
 
     @Test
@@ -362,7 +381,7 @@ class FreezeDiagnosticsAndHotReloadTest {
         )
         val item = report.items.first { it.id == "app_cn.myflv.noactive" }
         assertEquals(ConflictSeverity.WARNING, item.severity)
-        assertTrue(item.detail.contains("GreezeHook"))
+        assertEquals(Tx.of("hookcheck_conflict_noactive_detail"), item.detail)
     }
 
     @Test
@@ -421,7 +440,7 @@ class FreezeDiagnosticsAndHotReloadTest {
         assertTrue(item.suggestion.contains("resetprop --delete persist.sys.gz.enable"))
         assertTrue(item.suggestion.contains("resetprop --delete persist.sys.brightmillet.enable"))
         assertTrue(item.suggestion.contains("resetprop --delete persist.sys.greeze.freezebinder"))
-        assertTrue(item.suggestion.contains("完整重启"))
+        assertEquals("hookcheck_conflict_props_suggestion", Tx.parse(item.suggestion)?.name)
     }
 
     @Test

@@ -26,12 +26,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.univers629.millet.BuildConfig
+import io.github.univers629.millet.R
 import io.github.univers629.millet.core.StatsWindow
 import io.github.univers629.millet.ui.component.MiuixConfirmDialog
 import io.github.univers629.millet.ui.di.appUiContainer
@@ -57,6 +60,7 @@ import io.github.univers629.millet.ui.util.StatsQueryScope
 import io.github.univers629.millet.ui.util.rememberBlurBackdrop
 import io.github.univers629.millet.ui.util.resolveStatsDetail
 import io.github.univers629.millet.ui.util.rememberMenuAnchor
+import io.github.univers629.millet.ui.util.txt
 import io.github.univers629.millet.ui.vm.TombStatsUiState
 import io.github.univers629.millet.ui.vm.TombStatsViewModel
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -89,6 +93,7 @@ fun TombStatsScreenMiuix(
     onOpenAppProfile: (packageName: String, uid: Int) -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val dataSource = remember(context) { context.appUiContainer.freezeStatsDataSource }
     val vm: TombStatsViewModel = viewModel { TombStatsViewModel(dataSource) }
     val uiState by vm.uiState.collectAsStateWithLifecycle()
@@ -115,7 +120,7 @@ fun TombStatsScreenMiuix(
             vm.resetStats { ok ->
                 Toast.makeText(
                     context,
-                    if (ok) "已重置墓碑统计数据" else "重置失败：请确认系统服务连接",
+                    resources.getString(if (ok) R.string.stats_reset_success else R.string.stats_reset_failed),
                     Toast.LENGTH_SHORT,
                 ).show()
             }
@@ -168,10 +173,10 @@ fun TombStatsContent(
     if (showResetDialog) {
         MiuixConfirmDialog(
             show = true,
-            title = "重置墓碑统计",
-            message = "确定清空「今天」「近 7 天」与「开机以来」的全部统计计数与最近动态吗？此操作无法恢复。",
-            confirmText = "确认重置",
-            dismissText = "取消",
+            title = stringResource(R.string.stats_reset_dialog_title),
+            message = stringResource(R.string.stats_reset_dialog_message),
+            confirmText = stringResource(R.string.stats_reset_dialog_confirm),
+            dismissText = stringResource(R.string.stats_cancel),
             onConfirm = {
                 showResetDialog = false
                 onResetStats()
@@ -185,16 +190,16 @@ fun TombStatsContent(
             BlurredBar(backdrop, blurActive) {
                 MilletTopAppBar(
                     color = barColor,
-                    title = "墓碑统计",
+                    title = stringResource(R.string.stats_screen_title),
                     actions = {
                         BarIconButton(
                             icon = MiuixIcons.Symbol.Refresh,
-                            contentDescription = "刷新统计",
+                            contentDescription = stringResource(R.string.stats_refresh_desc),
                             onClick = onManualRefresh,
                         )
                         BarIconButton(
                             icon = MiuixIcons.Symbol.MoreCircle,
-                            contentDescription = "更多操作",
+                            contentDescription = stringResource(R.string.stats_more_actions_desc),
                             onClick = { showTopPopup = true },
                             holdDownState = showTopPopup,
                             anchor = menuAnchor,
@@ -204,7 +209,7 @@ fun TombStatsContent(
                     contentScrolledSignal = { contentScrolled },
                     bottomContent = {
                         GlassSegmentedTabRow(
-                            tabs = StatsWindow.entries.map { it.label },
+                            tabs = StatsWindow.entries.map { txt(it.label) },
                             selectedIndex = uiState.windowIndex,
                             onSelect = onSelectWindow,
                             backdrop = backdrop ?: fallbackTabBackdrop,
@@ -231,25 +236,29 @@ fun TombStatsContent(
                         val canReset = uiState.serviceAlive && uiState.statsEnabled && !uiState.useSample &&
                             effectiveState !is StatsLoadState.BackendUnsupported &&
                             effectiveState !is StatsLoadState.ServiceUnavailable
+                        // 菜单项用稳定 id 分发，显示文案按当前语言解析。
                         val menuItems = buildList {
-                            if (canReset) add("重置统计数据")
-                            add("统计口径说明")
+                            if (canReset) add(MENU_RESET to R.string.stats_menu_reset)
+                            add(MENU_METHODOLOGY to R.string.stats_menu_methodology)
                             if (BuildConfig.DEBUG) {
-                                add(if (uiState.useSample) "退出示例数据" else "预览示例数据")
+                                add(
+                                    if (uiState.useSample) MENU_EXIT_SAMPLE to R.string.stats_menu_exit_sample
+                                    else MENU_PREVIEW_SAMPLE to R.string.stats_menu_preview_sample
+                                )
                             }
                         }
-                        menuItems.forEachIndexed { idx, label ->
+                        menuItems.forEachIndexed { idx, (id, labelRes) ->
                             MilletMenuItem(
-                                text = label,
+                                text = stringResource(labelRes),
                                 optionSize = menuItems.size,
                                 index = idx,
                                 onSelectedIndexChange = {
                                     showTopPopup = false
-                                    when (label) {
-                                        "重置统计数据" -> showResetDialog = true
-                                        "统计口径说明" -> showMethodologyDialog = true
-                                        "预览示例数据" -> onSetUseSample(true)
-                                        "退出示例数据" -> onSetUseSample(false)
+                                    when (id) {
+                                        MENU_RESET -> showResetDialog = true
+                                        MENU_METHODOLOGY -> showMethodologyDialog = true
+                                        MENU_PREVIEW_SAMPLE -> onSetUseSample(true)
+                                        MENU_EXIT_SAMPLE -> onSetUseSample(false)
                                     }
                                 },
                             )
@@ -290,33 +299,33 @@ fun TombStatsContent(
 
                         StatsLoadState.ServiceUnavailable -> item(key = "state_service_unavailable") {
                             StatsStateCard(
-                                title = "统计服务未连接",
-                                summary = "暂时读不到统计。请检查模块是否正常运行，再点重新检测。",
-                                primaryLabel = "重新检测",
+                                title = stringResource(R.string.stats_state_service_unavailable_title),
+                                summary = stringResource(R.string.stats_state_service_unavailable_summary),
+                                primaryLabel = stringResource(R.string.stats_action_recheck),
                                 onPrimaryClick = onManualRefresh,
-                                secondaryLabel = if (BuildConfig.DEBUG) "预览示例数据" else null,
+                                secondaryLabel = if (BuildConfig.DEBUG) stringResource(R.string.stats_menu_preview_sample) else null,
                                 onSecondaryClick = { onSetUseSample(true) },
                             )
                         }
 
                         StatsLoadState.BackendUnsupported -> item(key = "state_backend_unsupported") {
                             StatsStateCard(
-                                title = "暂时读不到统计",
-                                summary = "系统没有返回统计数据，可以稍后重试。",
-                                primaryLabel = "重新检测",
+                                title = stringResource(R.string.stats_state_backend_unsupported_title),
+                                summary = stringResource(R.string.stats_state_backend_unsupported_summary),
+                                primaryLabel = stringResource(R.string.stats_action_recheck),
                                 onPrimaryClick = onManualRefresh,
-                                secondaryLabel = if (BuildConfig.DEBUG) "预览示例数据" else null,
+                                secondaryLabel = if (BuildConfig.DEBUG) stringResource(R.string.stats_menu_preview_sample) else null,
                                 onSecondaryClick = { onSetUseSample(true) },
                             )
                         }
 
                         StatsLoadState.Disabled -> item(key = "state_disabled") {
                             StatsStateCard(
-                                title = "墓碑统计采集已关闭",
-                                summary = "开启后记录应用冻结、唤醒和拦截情况。统计会定期保存，方便下次继续查看。",
-                                primaryLabel = if (onEnableStats != null) "立即启用统计" else null,
+                                title = stringResource(R.string.stats_state_disabled_title),
+                                summary = stringResource(R.string.stats_state_disabled_summary),
+                                primaryLabel = if (onEnableStats != null) stringResource(R.string.stats_action_enable) else null,
                                 onPrimaryClick = { onEnableStats?.invoke() },
-                                secondaryLabel = if (BuildConfig.DEBUG) "预览示例数据" else null,
+                                secondaryLabel = if (BuildConfig.DEBUG) stringResource(R.string.stats_menu_preview_sample) else null,
                                 onSecondaryClick = { onSetUseSample(true) },
                             )
                         }
@@ -326,9 +335,12 @@ fun TombStatsContent(
                             if (uiState.refreshFailed) {
                                 item(key = "refresh_failed") {
                                     StatsStateCard(
-                                        title = "更新失败，保留上次数据",
-                                        summary = "上次更新于 ${formatClock(snap.generatedAtMillis)}，当前内容还没有更新。",
-                                        primaryLabel = "重试",
+                                        title = stringResource(R.string.stats_state_refresh_failed_title),
+                                        summary = stringResource(
+                                            R.string.stats_state_refresh_failed_summary,
+                                            formatClock(snap.generatedAtMillis),
+                                        ),
+                                        primaryLabel = stringResource(R.string.stats_action_retry),
                                         onPrimaryClick = onManualRefresh,
                                     )
                                 }
@@ -341,9 +353,12 @@ fun TombStatsContent(
                             if (snap.isEmpty) {
                                 item(key = "state_empty") {
                                     StatsStateCard(
-                                        title = "暂无统计数据",
-                                        summary = "统计从 ${formatDateTime(snap.sinceMillis)} 开始，收到有效记录后会显示在这里。",
-                                        primaryLabel = "刷新数据",
+                                        title = stringResource(R.string.stats_state_empty_title),
+                                        summary = stringResource(
+                                            R.string.stats_state_empty_summary,
+                                            formatDateTime(snap.sinceMillis),
+                                        ),
+                                        primaryLabel = stringResource(R.string.stats_action_refresh_data),
                                         onPrimaryClick = onManualRefresh,
                                     )
                                 }
@@ -388,3 +403,8 @@ fun TombStatsContent(
         }
     }
 }
+
+private const val MENU_RESET = 0
+private const val MENU_METHODOLOGY = 1
+private const val MENU_PREVIEW_SAMPLE = 2
+private const val MENU_EXIT_SAMPLE = 3

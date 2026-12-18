@@ -147,7 +147,7 @@ object BugreportHelper {
             appendLine("FrameworkApiVersion: ${status.frameworkApiVersion}")
             appendLine("FrozenUidCount: ${status.frozenUids.size}")
             appendLine("FrozenUids: ${status.frozenUids}")
-            appendLine("KernelFreezer: ${kernelFreezer?.label ?: "unknown"}")
+            appendLine("KernelFreezer: ${kernelFreezer?.name ?: "unknown"}")
             appendLine("HookCoverage: ${status.hookCoverage.ratioOrNull() ?: "unknown"}")
             appendLine("HookUnsupported: ${status.hookCoverage.unsupportedIds}")
             appendLine("HookGated: ${status.hookCoverage.gatedIds}")

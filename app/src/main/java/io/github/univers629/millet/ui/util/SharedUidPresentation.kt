@@ -1,6 +1,7 @@
 package io.github.univers629.millet.ui.util
 
 import androidx.compose.runtime.Immutable
+import io.github.univers629.millet.core.Tx
 import io.github.univers629.millet.ui.model.AppIconSource
 
 @Immutable
@@ -17,8 +18,8 @@ internal fun sortedStatsMemberPackages(packageNames: List<String>?): List<String
 internal fun statsGroupLabel(members: List<StatsPackageMember>): String {
     val names = members.take(2).joinToString(" + ") { it.label.ifBlank { it.packageName } }
     return when {
-        members.isEmpty() -> "共享应用"
-        members.size > 2 -> "$names 等${members.size}个应用"
+        members.isEmpty() -> Tx.of("main_shared_app")
+        members.size > 2 -> Tx.plural("main_shared_group_more", members.size, names)
         else -> names
     }
 }

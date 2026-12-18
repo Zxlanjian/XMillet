@@ -300,12 +300,12 @@ object XposedPrefsBridge {
     fun requestMissingScopes(onResult: (approved: Boolean, message: String) -> Unit) {
         val service = boundService
         if (service == null) {
-            mainHandler.post { onResult(false, "Xposed 服务未连接") }
+            mainHandler.post { onResult(false, Tx.of("policy_xposed_service_not_connected")) }
             return
         }
         val missing = refreshFrameworkState().missingScopes
         if (missing.isEmpty()) {
-            mainHandler.post { onResult(true, "核心作用域已授权") }
+            mainHandler.post { onResult(true, Tx.of("policy_scope_core_granted")) }
             return
         }
         runCatching {
@@ -313,14 +313,14 @@ object XposedPrefsBridge {
                 override fun onScopeRequestApproved(approved: List<String>) {
                     refreshFrameworkState()
                     mainHandler.post {
-                        onResult(true, "已授权作用域: ${approved.joinToString(", ")}")
+                        onResult(true, Tx.of("policy_scope_granted", approved.joinToString(", ")))
                     }
                 }
 
                 override fun onScopeRequestFailed(message: String) {
                     refreshFrameworkState()
                     mainHandler.post {
-                        onResult(false, message.ifBlank { "作用域授权被拒绝" })
+                        onResult(false, message.ifBlank { Tx.of("policy_scope_denied") })
                     }
                 }
             })
@@ -340,11 +340,11 @@ object XposedPrefsBridge {
     ) {
         val service = boundService
         if (service == null) {
-            mainHandler.post { onResult(0, 0, "Xposed 服务未连接") }
+            mainHandler.post { onResult(0, 0, Tx.of("policy_xposed_service_not_connected")) }
             return
         }
         if (runCatching { service.apiVersion }.getOrDefault(0) < XposedService.API_102) {
-            mainHandler.post { onResult(0, 0, "当前框架不支持 API 102 热重载") }
+            mainHandler.post { onResult(0, 0, Tx.of("policy_hot_reload_unsupported")) }
             return
         }
         val allTargets = runCatching { service.runningTargets }.getOrDefault(emptyList())
@@ -361,9 +361,9 @@ object XposedPrefsBridge {
         if (targetsToReload.isEmpty()) {
             refreshFrameworkState()
             val msg = if (allTargets.any { it.state == HookedTarget.State.RELOADING }) {
-                "目标进程正在热重载中，请稍候"
+                Tx.of("policy_hot_reload_in_progress")
             } else {
-                "未发现可热重载的目标进程"
+                Tx.of("policy_hot_reload_no_target")
             }
             mainHandler.post { onResult(0, 0, msg) }
             return
@@ -394,9 +394,9 @@ object XposedPrefsBridge {
                         val ok = succeeded.get()
                         val ongoing = inProgress.get()
                         val summary = when {
-                            failures.isEmpty() && ongoing == 0 -> "已热重载 $ok/$total 个目标进程"
-                            failures.isEmpty() -> "已热重载 $ok/$total 个目标进程，$ongoing 个正在进行中"
-                            else -> "热重载完成 $ok/$total，未完成: ${failures.joinToString("; ")}"
+                            failures.isEmpty() && ongoing == 0 -> Tx.plural("policy_hot_reload_done", total, ok)
+                            failures.isEmpty() -> Tx.plural("policy_hot_reload_done_ongoing", total, ok, ongoing)
+                            else -> Tx.of("policy_hot_reload_partial", ok, total, failures.joinToString("; "))
                         }
                         mainHandler.post { onResult(ok, total, summary) }
                     }
@@ -409,7 +409,7 @@ object XposedPrefsBridge {
                     refreshFrameworkState()
                     val ok = succeeded.get()
                     mainHandler.post {
-                        onResult(ok, total, "热重载完成 $ok/$total，未完成: ${failures.joinToString("; ")}")
+                        onResult(ok, total, Tx.of("policy_hot_reload_partial", ok, total, failures.joinToString("; ")))
                     }
                 }
             }

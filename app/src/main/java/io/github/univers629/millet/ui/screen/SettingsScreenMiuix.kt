@@ -16,6 +16,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.widget.Toast
 import io.github.univers629.millet.BuildConfig
+import io.github.univers629.millet.R
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +45,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,6 +56,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -72,6 +77,7 @@ import io.github.univers629.millet.ui.component.MiuixConfirmDialog
 import io.github.univers629.millet.ui.di.appUiContainer
 import io.github.univers629.millet.ui.theme.LocalEnableBlur
 import io.github.univers629.millet.ui.theme.UiThemeState
+import io.github.univers629.millet.ui.util.AppLanguage
 import io.github.univers629.millet.ui.util.AppUpdateController
 import io.github.univers629.millet.ui.util.AppUpdateStatus
 import io.github.univers629.millet.ui.util.BlurredBar
@@ -124,6 +130,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Share
 import top.yukonga.miuix.kmp.icon.symbol.Slideshow
 import top.yukonga.miuix.kmp.icon.symbol.Theme
 import top.yukonga.miuix.kmp.icon.symbol.Timer
+import top.yukonga.miuix.kmp.icon.symbol.Translate
 import top.yukonga.miuix.kmp.icon.symbol.Update
 import top.yukonga.miuix.kmp.icon.symbol.ViewWatchOnWrist
 import top.yukonga.miuix.kmp.icon.symbol.Waiting
@@ -201,6 +208,7 @@ fun SettingsContent(
     isActivated: Boolean = true,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scrollBehavior = MiuixScrollBehavior()
     val pageListState = rememberLazyListState()
     val enableBlur = LocalEnableBlur.current
@@ -244,11 +252,11 @@ fun SettingsContent(
                         val json = BackupRestoreHelper.exportToJson(context)
                         context.contentResolver.openOutputStream(uri)?.use { output ->
                             output.write(json.toByteArray(Charsets.UTF_8))
-                        } ?: error("无法写入目标文件")
+                        } ?: error(resources.getString(R.string.settings_error_cannot_write_target))
                     }
-                    Toast.makeText(context, "配置备份已保存", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, resources.getString(R.string.settings_toast_backup_saved), Toast.LENGTH_SHORT).show()
                 } catch (t: Throwable) {
-                    Toast.makeText(context, "保存失败：${t.message}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, resources.getString(R.string.settings_toast_save_failed, t.message.orEmpty()), Toast.LENGTH_LONG).show()
                 } finally {
                     isLoading = false
                 }
@@ -269,18 +277,18 @@ fun SettingsContent(
                         }.orEmpty()
                     }
                     if (json.isBlank()) {
-                        Toast.makeText(context, "导入失败：备份文件内容为空", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, resources.getString(R.string.settings_toast_import_failed_empty), Toast.LENGTH_LONG).show()
                         return@launch
                     }
                     val synced = onImportBackupJson(json)
                     val msg = if (synced) {
-                        "配置已导入并同步到模块"
+                        resources.getString(R.string.settings_toast_import_synced)
                     } else {
-                        "配置已导入到本地（模块未在线，连接后自动同步）"
+                        resources.getString(R.string.settings_toast_import_local)
                     }
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 } catch (e: Throwable) {
-                    Toast.makeText(context, "导入失败：${e.message}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, resources.getString(R.string.settings_toast_import_failed, e.message.orEmpty()), Toast.LENGTH_LONG).show()
                 } finally {
                     isLoading = false
                 }
@@ -291,9 +299,9 @@ fun SettingsContent(
     if (showRebootNotice) {
         MiuixConfirmDialog(
             show = true,
-            title = "需重启系统生效",
-            message = "「墓碑与进程跟踪注入」控制系统服务启动期的核心底层注入，修改后请重启手机或软重启系统框架生效。",
-            confirmText = "知道了",
+            title = stringResource(R.string.settings_reboot_title),
+            message = stringResource(R.string.settings_reboot_message),
+            confirmText = stringResource(R.string.settings_got_it),
             dismissText = null,
             onConfirm = { showRebootNotice = false },
             onDismiss = { showRebootNotice = false }
@@ -303,10 +311,10 @@ fun SettingsContent(
     if (showResetConfirmDialog) {
         MiuixConfirmDialog(
             show = true,
-            title = "恢复默认配置",
-            message = "确定要清空所有自定义应用名单并恢复初始开关状态（禁止杀后台=开启）吗？",
-            confirmText = "确认重置",
-            dismissText = "取消",
+            title = stringResource(R.string.settings_reset_defaults),
+            message = stringResource(R.string.settings_reset_message),
+            confirmText = stringResource(R.string.settings_reset_confirm),
+            dismissText = stringResource(R.string.settings_cancel),
             onConfirm = {
                 showResetConfirmDialog = false
                 isLoading = true
@@ -314,13 +322,13 @@ fun SettingsContent(
                     try {
                         val synced = onResetToDefaults()
                         val msg = if (synced) {
-                            "已恢复出厂默认配置"
+                            resources.getString(R.string.settings_toast_reset_synced)
                         } else {
-                            "已恢复本地默认配置（模块未在线，连接后自动同步）"
+                            resources.getString(R.string.settings_toast_reset_local)
                         }
                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                     } catch (e: Throwable) {
-                        Toast.makeText(context, "重置失败：${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, resources.getString(R.string.settings_toast_reset_failed, e.message.orEmpty()), Toast.LENGTH_LONG).show()
                     } finally {
                         isLoading = false
                     }
@@ -337,7 +345,7 @@ fun SettingsContent(
             BlurredBar(backdrop, blurActive) {
                 MilletTopAppBar(
                     color = barColor,
-                    title = "设置",
+                    title = stringResource(R.string.settings_title),
                     scrollBehavior = scrollBehavior,
                     contentScrolledSignal = { pageListState.canScrollBackward },
                 )
@@ -359,7 +367,7 @@ fun SettingsContent(
             ) {
                 item {
                     SmallTitle(
-                        text = "外观与主题",
+                        text = stringResource(R.string.settings_section_appearance),
                         modifier = Modifier.padding(top = 6.dp)
                     )
                     Card(
@@ -379,10 +387,41 @@ fun SettingsContent(
                                     tint = colorScheme.onBackground
                                 )
                             },
-                            title = "颜色模式",
-                            items = listOf("跟随系统", "始终浅色", "始终深色"),
+                            title = stringResource(R.string.settings_color_mode),
+                            items = listOf(
+                                stringResource(R.string.settings_follow_system),
+                                stringResource(R.string.settings_color_mode_light),
+                                stringResource(R.string.settings_color_mode_dark),
+                            ),
                             selectedIndex = themeState.darkMode,
                             onSelectedIndexChange = { themeState.updateDarkMode(it) }
+                        )
+
+                        var languageIndex by remember { mutableIntStateOf(AppLanguage.currentIndex(context)) }
+                        val followSystemLabel = stringResource(R.string.settings_follow_system)
+                        MilletDropdownPreference(
+                            startAction = {
+                                Icon(
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Translate),
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .padding(end = 8.dp)
+                                        .size(24.dp),
+                                    tint = colorScheme.onBackground
+                                )
+                            },
+                            title = stringResource(R.string.settings_language),
+                            items = AppLanguage.nativeNames.mapIndexed { i, name ->
+                                if (i == 0) followSystemLabel else name
+                            },
+                            selectedIndex = languageIndex,
+                            onSelectedIndexChange = { idx ->
+                                if (idx != languageIndex) {
+                                    languageIndex = idx
+                                    // 平台会随后重建 Activity，以新语言重新加载界面。
+                                    AppLanguage.apply(context, idx)
+                                }
+                            }
                         )
 
                         ArrowPreference(
@@ -396,14 +435,14 @@ fun SettingsContent(
                                     tint = colorScheme.onBackground
                                 )
                             },
-                            title = "主题设置",
-                            summary = "更多外观个性化选项",
+                            title = stringResource(R.string.settings_theme_settings),
+                            summary = stringResource(R.string.settings_theme_settings_summary),
                             onClick = onOpenAppearance
                         )
                     }
 
                     if (isActivated) {
-                        SmallTitle(text = "全局策略")
+                        SmallTitle(text = stringResource(R.string.settings_section_global_policy))
                         val isAndroid14Plus = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
                         Card(
                             modifier = Modifier
@@ -412,15 +451,15 @@ fun SettingsContent(
                                 .padding(bottom = 12.dp)
                         ) {
                             FoldablePreferenceSection(
-                                title = "Millet 墓碑策略",
-                                summary = "已开启 ${listOf(
+                                title = stringResource(R.string.settings_millet_policy),
+                                summary = stringResource(R.string.settings_enabled_count, listOf(
                                     disableKill,
                                     disableCharge,
                                     disableScreenOnThaw,
                                     blockPowerSaveWhitelist,
                                     freezeDualApp,
                                     postFreezeCompact,
-                                ).count { it }}/6 项",
+                                ).count { it }, 6),
                                 icon = MiuixIcons.Symbol.Xiaomi,
                             ) {
                             SwitchPreference(
@@ -434,8 +473,8 @@ fun SettingsContent(
                                         tint = colorScheme.onBackground
                                     )
                                 },
-                                title = "禁止息屏与夜间清理后台",
-                                summary = "拦截 PowerCheckerController 与 PowerStateMachine自动杀后台",
+                                title = stringResource(R.string.settings_disable_kill_title),
+                                summary = stringResource(R.string.settings_disable_kill_summary),
                                 checked = disableKill,
                                 onCheckedChange = { onSetBooleanPref(PrefsKeys.DISABLE_KILL, it) }
                             )
@@ -450,8 +489,8 @@ fun SettingsContent(
                                         tint = colorScheme.onBackground
                                     )
                                 },
-                                title = "禁止插电时全量解冻",
-                                summary = "拦截 MilletBrightHandler what=16 与 Greezer 的插电解冻",
+                                title = stringResource(R.string.settings_disable_charge_title),
+                                summary = stringResource(R.string.settings_disable_charge_summary),
                                 checked = disableCharge,
                                 onCheckedChange = { onSetBooleanPref(PrefsKeys.DISABLE_CHARGE, it) }
                             )
@@ -466,8 +505,8 @@ fun SettingsContent(
                                         tint = colorScheme.onBackground
                                     )
                                 },
-                                title = "亮屏时保持冻结",
-                                summary = "屏幕亮起时，不让系统批量解冻后台应用。此项不控制手机进入深度睡眠",
+                                title = stringResource(R.string.settings_screen_on_thaw_title),
+                                summary = stringResource(R.string.settings_screen_on_thaw_summary),
                                 checked = disableScreenOnThaw,
                                 onCheckedChange = { onSetBooleanPref(PrefsKeys.DISABLE_SCREEN_ON_THAW, it) }
                             )
@@ -482,8 +521,8 @@ fun SettingsContent(
                                         tint = colorScheme.onBackground
                                     )
                                 },
-                                title = "禁止篡改省电白名单",
-                                summary = "拦截电量与性能后台自动增删省电白名单（保留你在系统设置里的手动修改）",
+                                title = stringResource(R.string.settings_block_whitelist_title),
+                                summary = stringResource(R.string.settings_block_whitelist_summary),
                                 checked = blockPowerSaveWhitelist,
                                 onCheckedChange = {
                                     onSetBooleanPref(PrefsKeys.BLOCK_ADD_POWER_SAVE_WHITELIST_APPS, it)
@@ -500,8 +539,8 @@ fun SettingsContent(
                                         tint = colorScheme.onBackground
                                     )
                                 },
-                                title = "控制双开应用冻结",
-                                summary = "接管双开空间（用户 999）的冻结，应用策略单独设置；原生包名级名单仍可能共享",
+                                title = stringResource(R.string.settings_dual_app_title),
+                                summary = stringResource(R.string.settings_dual_app_summary),
                                 checked = freezeDualApp,
                                 onCheckedChange = { onSetBooleanPref(PrefsKeys.FREEZE_DUAL_APP, it) }
                             )
@@ -516,18 +555,18 @@ fun SettingsContent(
                                         tint = colorScheme.onBackground
                                     )
                                 },
-                                title = "冻结后原生内存压缩",
-                                summary = "进程冻结 4 秒后调用系统原生压缩将冷页压入 ZRAM（零轮询）",
+                                title = stringResource(R.string.settings_post_freeze_compact_title),
+                                summary = stringResource(R.string.settings_post_freeze_compact_summary),
                                 checked = postFreezeCompact,
                                 onCheckedChange = { onSetBooleanPref(PrefsKeys.POST_FREEZE_COMPACT, it) }
                             )
                             }
                             FoldablePreferenceSection(
-                                title = "Greeze 唤醒策略",
-                                summary = "已开启 ${listOf(
+                                title = stringResource(R.string.settings_greeze_policy),
+                                summary = stringResource(R.string.settings_enabled_count, listOf(
                                     blockBgWake,
                                     deferFrozenPeriodic,
-                                ).count { it }}/2 项",
+                                ).count { it }, 2),
                                 icon = XMilletIcons.Snowflake,
                             ) {
                             SwitchPreference(
@@ -539,11 +578,11 @@ fun SettingsContent(
                                         tint = colorScheme.onBackground,
                                     )
                                 },
-                                title = "拦截后台互拉与冗余广播",
+                                title = stringResource(R.string.settings_block_bg_wake_title),
                                 summary = if (isAndroid14Plus) {
-                                    "阻止后台应用通过服务或静态广播互拉已冻结应用，并过滤第三方推送 SDK 与消息应用自发心跳广播；保留官方推送、网络切换和前台交互"
+                                    stringResource(R.string.settings_block_bg_wake_summary_14)
                                 } else {
-                                    "阻止后台应用通过服务互拉已冻结应用，并过滤消息应用自发心跳与无关系统广播；保留官方推送、网络切换和前台交互"
+                                    stringResource(R.string.settings_block_bg_wake_summary_legacy)
                                 },
                                 checked = blockBgWake,
                                 onCheckedChange = { onSetBooleanPref(PrefsKeys.BLOCK_BG_WAKE, it) },
@@ -557,15 +596,15 @@ fun SettingsContent(
                                         tint = colorScheme.onBackground,
                                     )
                                 },
-                                title = "冻结时延后周期任务",
-                                summary = "延后息屏未充电时周期 Alarm、链式 Job 与自动同步；禁止后台解冻或强制冻结的应用，其单次 Alarm 也一并延后，避免心跳闹钟反复唤醒",
+                                title = stringResource(R.string.settings_defer_periodic_title),
+                                summary = stringResource(R.string.settings_defer_periodic_summary),
                                 checked = deferFrozenPeriodic,
                                 onCheckedChange = { onSetBooleanPref(PrefsKeys.DEFER_FROZEN_PERIODIC, it) },
                             )
                             }
                             FoldablePreferenceSection(
-                                title = "Doze 深度睡眠策略",
-                                summary = "已开启 ${listOf(enableDoze, skipStateCheck, disableMotionListener).count { it }}/3 项",
+                                title = stringResource(R.string.settings_doze_policy),
+                                summary = stringResource(R.string.settings_enabled_count, listOf(enableDoze, skipStateCheck, disableMotionListener).count { it }, 3),
                                 icon = MiuixIcons.Symbol.QuietMode,
                             ) {
                             SwitchPreference(
@@ -579,8 +618,8 @@ fun SettingsContent(
                                         tint = colorScheme.onBackground
                                     )
                                 },
-                                title = "启用 Doze 省电控制增强",
-                                summary = "息屏且未充电时，约 10 秒后尝试进入深度睡眠。亮屏或充电时，退出本模块开启的强制睡眠",
+                                title = stringResource(R.string.settings_enable_doze_title),
+                                summary = stringResource(R.string.settings_enable_doze_summary),
                                 checked = enableDoze,
                                 onCheckedChange = { onSetBooleanPref(PrefsKeys.ENABLE_DOZE, it) }
                             )
@@ -595,8 +634,8 @@ fun SettingsContent(
                                         tint = colorScheme.onBackground
                                     )
                                 },
-                                title = "跳过 Doze 中间传感检查",
-                                summary = "当状态进入IDLE_PENDING(2)时直接跃迁至 IDLE_MAINTENANCE(6)",
+                                title = stringResource(R.string.settings_skip_state_check_title),
+                                summary = stringResource(R.string.settings_skip_state_check_summary),
                                 checked = skipStateCheck,
                                 onCheckedChange = { onSetBooleanPref(PrefsKeys.SKIP_STATE_CHECK, it) }
                             )
@@ -611,8 +650,8 @@ fun SettingsContent(
                                         tint = colorScheme.onBackground
                                     )
                                 },
-                                title = "屏蔽 Doze 移动传感器唤醒",
-                                summary = "DeviceIdleController#motionLocked，移动手机不退出深度睡眠",
+                                title = stringResource(R.string.settings_motion_title),
+                                summary = stringResource(R.string.settings_motion_summary),
                                 checked = disableMotionListener,
                                 onCheckedChange = { onSetBooleanPref(PrefsKeys.DISABLE_MOTION_LISTENER, it) }
                             )
@@ -620,10 +659,10 @@ fun SettingsContent(
                         }
                     }
 
-                    SmallTitle(text = "日志与电量诊断")
+                    SmallTitle(text = stringResource(R.string.settings_section_logs))
                     FoldablePreferenceCard(
-                        title = "运行日志与诊断",
-                        summary = "已开启 ${listOf(isLog, simplifyLog).count { it }}/2 项",
+                        title = stringResource(R.string.settings_logs_card),
+                        summary = stringResource(R.string.settings_enabled_count, listOf(isLog, simplifyLog).count { it }, 2),
                         icon = MiuixIcons.Symbol.ViewWatchOnWrist,
                     ) {
                         SwitchPreference(
@@ -637,8 +676,8 @@ fun SettingsContent(
                                     tint = colorScheme.onBackground
                                 )
                             },
-                            title = "开启详细运行日志",
-                            summary = "记录运行拦截、电量统计与 Doze 日志并写入本地目录",
+                            title = stringResource(R.string.settings_detailed_log_title),
+                            summary = stringResource(R.string.settings_detailed_log_summary),
                             checked = isLog,
                             onCheckedChange = onSetDetailedLogging
                         )
@@ -653,8 +692,8 @@ fun SettingsContent(
                                     tint = colorScheme.onBackground
                                 )
                             },
-                            title = "启用墓碑日志与进程级跟踪",
-                            summary = "跟踪单进程冻结并输出墓碑日志(F)/(T)，需重启生效",
+                            title = stringResource(R.string.settings_tomb_log_title),
+                            summary = stringResource(R.string.settings_tomb_log_summary),
                             checked = simplifyLog,
                             onCheckedChange = {
                                 onSetBooleanPref(PrefsKeys.SIMPLIFY_LOG, it)
@@ -672,13 +711,13 @@ fun SettingsContent(
                                     tint = colorScheme.onBackground
                                 )
                             },
-                            title = "发送日志",
-                            summary = "打包诊断日志与运行状态，支持保存或分享",
+                            title = stringResource(R.string.settings_send_log),
+                            summary = stringResource(R.string.settings_send_log_summary),
                             onClick = { showSendLogDialog = true }
                         )
                     }
 
-                    SmallTitle(text = "关于")
+                    SmallTitle(text = stringResource(R.string.settings_section_about))
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -696,8 +735,8 @@ fun SettingsContent(
                                     tint = colorScheme.onBackground
                                 )
                             },
-                            title = "配置与备份",
-                            summary = "备份、恢复、分享、导出或恢复默认配置",
+                            title = stringResource(R.string.settings_config_backup),
+                            summary = stringResource(R.string.settings_config_backup_summary),
                             onClick = { showConfigMenu = true }
                         )
                         ArrowPreference(
@@ -711,20 +750,20 @@ fun SettingsContent(
                                     tint = colorScheme.onBackground
                                 )
                             },
-                            title = "权限配置向导",
-                            summary = "重新检查所需应用权限",
+                            title = stringResource(R.string.settings_permission_wizard),
+                            summary = stringResource(R.string.settings_permission_wizard_summary),
                             onClick = onOpenOobe
                         )
                         val updateSummary = when (updateStatus) {
-                            AppUpdateStatus.Checking -> "正在检查更新…"
+                            AppUpdateStatus.Checking -> stringResource(R.string.settings_update_checking)
                             AppUpdateStatus.Available -> if (!availableUpdateVersion.isNullOrBlank()) {
-                                "发现新版本 v$availableUpdateVersion，点击查看"
+                                stringResource(R.string.settings_update_available_version, availableUpdateVersion)
                             } else {
-                                "发现新版本，点击查看"
+                                stringResource(R.string.settings_update_available)
                             }
-                            AppUpdateStatus.UpToDate -> "当前已是最新版本 (${BuildConfig.VERSION_NAME})"
-                            AppUpdateStatus.Failed -> "检查失败，点击重试"
-                            AppUpdateStatus.Idle -> "检查 GitHub Releases 是否有新版本"
+                            AppUpdateStatus.UpToDate -> stringResource(R.string.settings_update_up_to_date, BuildConfig.VERSION_NAME)
+                            AppUpdateStatus.Failed -> stringResource(R.string.settings_update_failed)
+                            AppUpdateStatus.Idle -> stringResource(R.string.settings_update_idle)
                         }
                         ArrowPreference(
                             startAction = {
@@ -737,7 +776,7 @@ fun SettingsContent(
                                     tint = colorScheme.onBackground
                                 )
                             },
-                            title = "检查更新",
+                            title = stringResource(R.string.settings_check_update),
                             summary = updateSummary,
                             onClick = onCheckForUpdates
                         )
@@ -752,7 +791,7 @@ fun SettingsContent(
                                     tint = colorScheme.onBackground
                                 )
                             },
-                            title = "关于 XMillet",
+                            title = stringResource(R.string.settings_about_app),
                             summary = "${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE})",
                             onClick = onOpenAbout
                         )
@@ -785,9 +824,9 @@ fun SettingsContent(
                                 clipData = ClipData.newRawUri(file.name, uri)
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
-                            context.startActivity(Intent.createChooser(shareIntent, "分享配置备份"))
+                            context.startActivity(Intent.createChooser(shareIntent, resources.getString(R.string.settings_share_backup_chooser)))
                         } catch (t: Throwable) {
-                            Toast.makeText(context, "分享失败：${t.message}", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, resources.getString(R.string.settings_toast_share_failed, t.message.orEmpty()), Toast.LENGTH_LONG).show()
                         } finally {
                             isLoading = false
                         }
@@ -800,9 +839,9 @@ fun SettingsContent(
                             val name = withContext(Dispatchers.IO) {
                                 exportBackupToDownloads(context)
                             }
-                            Toast.makeText(context, "已导出到下载目录：$name", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, resources.getString(R.string.settings_toast_exported, name), Toast.LENGTH_SHORT).show()
                         } catch (t: Throwable) {
-                            Toast.makeText(context, "导出失败：${t.message}", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, resources.getString(R.string.settings_toast_export_failed, t.message.orEmpty()), Toast.LENGTH_LONG).show()
                         } finally {
                             isLoading = false
                         }
@@ -873,7 +912,7 @@ private fun LoadingDialogMiuix(show: Boolean) {
                     )
                     Text(
                         modifier = Modifier.padding(start = 12.dp),
-                        text = "正在处理…",
+                        text = stringResource(R.string.settings_processing),
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -906,6 +945,7 @@ private fun SendLogSheetMounted(
     onSetLoading: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val createDocumentLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/gzip")
@@ -918,11 +958,11 @@ private fun SendLogSheetMounted(
                     val bugreport = BugreportHelper.getBugreportFile(context)
                     context.contentResolver.openOutputStream(uri)?.use { output ->
                         bugreport.inputStream().use { input -> input.copyTo(output) }
-                    } ?: error("无法写入目标文件")
+                    } ?: error(resources.getString(R.string.settings_error_cannot_write_target))
                 }
-                Toast.makeText(context, "日志已保存", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, resources.getString(R.string.settings_toast_log_saved), Toast.LENGTH_SHORT).show()
             } catch (t: Throwable) {
-                Toast.makeText(context, "保存失败：${t.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, resources.getString(R.string.settings_toast_save_failed, t.message.orEmpty()), Toast.LENGTH_LONG).show()
             } finally {
                 onSetLoading(false)
             }
@@ -945,7 +985,7 @@ private fun SendLogSheetMounted(
     GlassBottomSheet(
         backdrop = backdrop,
         show = show,
-        title = "发送日志",
+        title = stringResource(R.string.settings_send_log),
         insideMargin = DpSize(20.dp, 8.dp),
         progressiveBlur = progressiveBlur,
         scrollOffset = { scrollState.value.toFloat() },
@@ -953,7 +993,7 @@ private fun SendLogSheetMounted(
             SheetHeaderIconButton(
                 progressiveBlur = progressiveBlur,
                 icon = MiuixIcons.Symbol.Close1,
-                contentDescription = "关闭",
+                contentDescription = stringResource(R.string.settings_close),
                 onClick = {
                     onDismissRequest()
                     dismissState?.invoke()
@@ -980,11 +1020,11 @@ private fun SendLogSheetMounted(
                     .padding(innerPadding),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                ConfigActionRow("保存日志", MiuixIcons.Symbol.Save) {
+                ConfigActionRow(stringResource(R.string.settings_save_log), MiuixIcons.Symbol.Save) {
                     createDocumentLauncher.launch(BugreportHelper.buildBugreportFileName())
                     onDismissRequest()
                 }
-                ConfigActionRow("发送日志", MiuixIcons.Symbol.Share) {
+                ConfigActionRow(stringResource(R.string.settings_send_log), MiuixIcons.Symbol.Share) {
                     scope.launch {
                         onDismissRequest()
                         onSetLoading(true)
@@ -1003,9 +1043,9 @@ private fun SendLogSheetMounted(
                                 clipData = ClipData.newRawUri(file.name, uri)
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
-                            context.startActivity(Intent.createChooser(shareIntent, "发送日志"))
+                            context.startActivity(Intent.createChooser(shareIntent, resources.getString(R.string.settings_send_log)))
                         } catch (t: Throwable) {
-                            Toast.makeText(context, "分享失败：${t.message}", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, resources.getString(R.string.settings_toast_share_failed, t.message.orEmpty()), Toast.LENGTH_LONG).show()
                         } finally {
                             onSetLoading(false)
                         }
@@ -1021,7 +1061,7 @@ private fun SendLogSheetMounted(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextButton(
-                    text = "取消",
+                    text = stringResource(R.string.settings_cancel),
                     onClick = {
                         onDismissRequest()
                         dismissState?.invoke()
@@ -1086,7 +1126,7 @@ private fun ConfigActionsDialogMounted(
     GlassBottomSheet(
         backdrop = backdrop,
         show = show,
-        title = "配置与备份",
+        title = stringResource(R.string.settings_config_backup),
         // 20dp：标题、右上关闭按钮与整段行内容都跟着向内收，不再贴屏幕边缘。
         insideMargin = DpSize(20.dp, 8.dp),
         progressiveBlur = progressiveBlur,
@@ -1095,7 +1135,7 @@ private fun ConfigActionsDialogMounted(
             SheetHeaderIconButton(
                 progressiveBlur = progressiveBlur,
                 icon = MiuixIcons.Symbol.Close1,
-                contentDescription = "关闭",
+                contentDescription = stringResource(R.string.settings_close),
                 onClick = {
                     onDismissRequest()
                     dismissState?.invoke()
@@ -1122,27 +1162,27 @@ private fun ConfigActionsDialogMounted(
                     .padding(innerPadding),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                ConfigActionRow("备份配置", MiuixIcons.Symbol.Backup) {
+                ConfigActionRow(stringResource(R.string.settings_backup_config), MiuixIcons.Symbol.Backup) {
                     onDismissRequest()
                     onBackup()
                 }
-                ConfigActionRow("恢复配置", MiuixIcons.Symbol.Import) {
+                ConfigActionRow(stringResource(R.string.settings_restore_config), MiuixIcons.Symbol.Import) {
                     onDismissRequest()
                     onRestore()
                 }
-                ConfigActionRow("分享备份", MiuixIcons.Symbol.Share) {
+                ConfigActionRow(stringResource(R.string.settings_share_backup), MiuixIcons.Symbol.Share) {
                     onDismissRequest()
                     onShare()
                 }
-                ConfigActionRow("导出到下载目录", MiuixIcons.Symbol.Download) {
+                ConfigActionRow(stringResource(R.string.settings_export_downloads), MiuixIcons.Symbol.Download) {
                     onDismissRequest()
                     onExport()
                 }
-                ConfigActionRow("恢复默认配置", MiuixIcons.Symbol.Reset) {
+                ConfigActionRow(stringResource(R.string.settings_reset_defaults), MiuixIcons.Symbol.Reset) {
                     onDismissRequest()
                     onReset()
                 }
-                ConfigActionRow("清理系统残留（卸载前）", MiuixIcons.Symbol.Clear) {
+                ConfigActionRow(stringResource(R.string.settings_cleanup_residue_action), MiuixIcons.Symbol.Clear) {
                     onDismissRequest()
                     onCleanupResidue()
                 }
@@ -1156,7 +1196,7 @@ private fun ConfigActionsDialogMounted(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextButton(
-                    text = "取消",
+                    text = stringResource(R.string.settings_cancel),
                     onClick = {
                         onDismissRequest()
                         dismissState?.invoke()
@@ -1208,7 +1248,7 @@ private fun CleanupResidueSheetMounted(
     GlassBottomSheet(
         backdrop = backdrop,
         show = show,
-        title = "清理系统残留",
+        title = stringResource(R.string.settings_cleanup_residue),
         insideMargin = DpSize(20.dp, 8.dp),
         progressiveBlur = progressiveBlur,
         scrollOffset = { scrollState.value.toFloat() },
@@ -1217,7 +1257,7 @@ private fun CleanupResidueSheetMounted(
             SheetHeaderIconButton(
                 progressiveBlur = progressiveBlur,
                 icon = MiuixIcons.Symbol.Close1,
-                contentDescription = "关闭",
+                contentDescription = stringResource(R.string.settings_close),
                 onClick = {
                     onDismissRequest()
                     dismissState?.invoke()
@@ -1243,18 +1283,18 @@ private fun CleanupResidueSheetMounted(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = "此操作将清除系统侧 /data/system/XMillet/ 日志与统计文件、回收旧版免冻结记账键，并解除当前强制 Doze 状态。",
+                    text = stringResource(R.string.settings_cleanup_description),
                     fontSize = 13.5.sp,
                     lineHeight = 20.sp,
                     color = colorScheme.onSurfaceVariantSummary,
                 )
                 Card(modifier = Modifier.fillMaxWidth()) {
                     SwitchPreference(
-                        title = "还原经由本模块修改的系统省电策略",
+                        title = stringResource(R.string.settings_cleanup_revert_title),
                         summary = if (trackedBatteryCount > 0) {
-                            "已记录 $trackedBatteryCount 个应用的修改前原始策略，还原时保留用户自行设置的条目"
+                            pluralStringResource(R.plurals.settings_cleanup_revert_tracked, trackedBatteryCount, trackedBatteryCount)
                         } else {
-                            "当前未记录经由本模块改动过的系统省电策略"
+                            stringResource(R.string.settings_cleanup_revert_none)
                         },
                         checked = revertBattery,
                         enabled = trackedBatteryCount > 0,
@@ -1270,7 +1310,7 @@ private fun CleanupResidueSheetMounted(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 TextButton(
-                    text = "仅执行清理",
+                    text = stringResource(R.string.settings_cleanup_only),
                     onClick = {
                         dismissState?.invoke()
                         onRunCleanup(revertBattery, false)
@@ -1278,7 +1318,7 @@ private fun CleanupResidueSheetMounted(
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(
-                    text = "清理并卸载",
+                    text = stringResource(R.string.settings_cleanup_uninstall),
                     onClick = {
                         dismissState?.invoke()
                         onRunCleanup(revertBattery, true)
@@ -1325,11 +1365,11 @@ private fun exportBackupToDownloads(context: Context): String {
     }
     val resolver = context.contentResolver
     val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-        ?: error("无法创建下载文件")
+        ?: error(context.getString(R.string.settings_error_cannot_create_download))
     try {
         resolver.openOutputStream(uri)?.use { output ->
             output.write(json.toByteArray(Charsets.UTF_8))
-        } ?: error("无法写入下载文件")
+        } ?: error(context.getString(R.string.settings_error_cannot_write_download))
         val finishValues = ContentValues().apply {
             put(MediaStore.Downloads.IS_PENDING, 0)
         }

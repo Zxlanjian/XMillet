@@ -42,6 +42,12 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import io.github.univers629.millet.R
+import io.github.univers629.millet.ui.util.txt
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -138,14 +144,14 @@ data class InstalledAppUiModel(
  * - 云下发的三份名单来自 PowerKeeper 的 `cloud_configure.db`，与本地配置无关，
  *   单独一档，且不计入「已配置」。
  */
-enum class AppCategoryFilter(val title: String) {
-    ALL("全部"),
-    CONFIGURED("已配置"),
-    CLOUD("云白名单"),
-    UNRESTRICTED("不受限制"),
-    MESSAGE("消息放行"),
-    FGS_KEEP("FGS免冻"),
-    FORCE_FREEZE("强力冻结");
+enum class AppCategoryFilter(@StringRes val titleRes: Int) {
+    ALL(R.string.main_filter_all),
+    CONFIGURED(R.string.main_configured),
+    CLOUD(R.string.main_apps_cat_cloud),
+    UNRESTRICTED(R.string.main_apps_cat_unrestricted),
+    MESSAGE(R.string.main_apps_cat_message),
+    FGS_KEEP(R.string.main_fgs_keep),
+    FORCE_FREEZE(R.string.main_apps_cat_force_freeze);
 
     fun matches(app: InstalledAppUiModel): Boolean = when (this) {
         ALL -> true
@@ -246,12 +252,12 @@ fun AppsContent(
             BlurredBar(backdrop, blurActive) {
                 MilletTopAppBar(
                     color = barColor,
-                    title = "应用策略 (${filteredApps.size})",
+                    title = stringResource(R.string.main_apps_title, filteredApps.size),
                     navigationIcon = {
                         if (onBack != null) {
                             BarIconButton(
                                 icon = MiuixIcons.Symbol.Back,
-                                contentDescription = "返回",
+                                contentDescription = stringResource(R.string.main_back),
                                 onClick = onBack,
                             )
                         }
@@ -259,7 +265,7 @@ fun AppsContent(
                     actions = {
                         BarIconButton(
                             icon = MiuixIcons.Symbol.MoreCircle,
-                            contentDescription = "更多选项",
+                            contentDescription = stringResource(R.string.main_more_options),
                             onClick = { showTopPopup.value = true },
                             holdDownState = showTopPopup.value,
                             anchor = menuAnchor,
@@ -276,7 +282,7 @@ fun AppsContent(
                     },
                     content = {
                         MilletMenuItem(
-                            text = "显示系统应用",
+                            text = stringResource(R.string.main_show_system_apps),
                             isSelected = showSystemApps,
                             optionSize = 1,
                             onSelectedIndexChange = {
@@ -319,7 +325,7 @@ fun AppsContent(
                         MiuixCapsuleSearchBar(
                             query = searchQuery,
                             onQueryChange = onSearchQueryChange,
-                            placeholder = "搜索应用名称、包名或 UID..."
+                            placeholder = stringResource(R.string.main_apps_search_placeholder)
                         )
                     }
 
@@ -338,9 +344,10 @@ fun AppsContent(
 
                     // 2. 策略分类：下拉选择代替横向胶囊条，不再与左右切页手势争抢横向拖动
                     item(key = "category_filter") {
-                        val categoryItems = remember(categoryCounts) {
-                            AppCategoryFilter.entries.mapIndexed { i, cat ->
-                                "${cat.title} (${categoryCounts.getOrElse(i) { 0 }})"
+                        val categoryTitles = AppCategoryFilter.entries.map { stringResource(it.titleRes) }
+                        val categoryItems = remember(categoryCounts, categoryTitles) {
+                            categoryTitles.mapIndexed { i, title ->
+                                "$title (${categoryCounts.getOrElse(i) { 0 }})"
                             }
                         }
                         Card(
@@ -350,7 +357,7 @@ fun AppsContent(
                                 .padding(top = 4.dp, bottom = 10.dp)
                         ) {
                             MilletDropdownPreference(
-                                title = "策略分类",
+                                title = stringResource(R.string.main_apps_category_title),
                                 items = categoryItems,
                                 selectedIndex = selectedCategoryIndex.coerceIn(0, AppCategoryFilter.entries.lastIndex),
                                 onSelectedIndexChange = onSelectedCategoryIndexChange,
@@ -361,7 +368,7 @@ fun AppsContent(
                     if (!listReady || uiState.isInitialLoading) {
                         item(key = "apps_loading", contentType = "loading") {
                             ListLoadingIndicator(
-                                label = if (uiState.isInitialLoading) "正在加载应用列表…" else null,
+                                label = if (uiState.isInitialLoading) stringResource(R.string.main_apps_loading) else null,
                             )
                         }
                     } else if (filteredApps.isEmpty()) {
@@ -374,8 +381,8 @@ fun AppsContent(
                                 showIndication = true
                             ) {
                                 BasicComponent(
-                                    title = "没有匹配的应用",
-                                    summary = "点击重置搜索与分类，或在右上角开启「显示系统应用」"
+                                    title = stringResource(R.string.main_apps_empty_title),
+                                    summary = stringResource(R.string.main_apps_empty_summary)
                                 )
                             }
                         }
@@ -464,36 +471,38 @@ private fun AppItemCardMiuix(
 ) {
     val isDark = isInDarkTheme()
     val scheme = colorScheme
-    val tags = remember(app, isDark, scheme) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val tags = remember(app, isDark, scheme, context) {
         if (!app.hasAnyTag) {
             emptyList()
         } else {
             buildList(4) {
                 if (app.isDualApp) {
-                    add(AppTagMeta("双开", scheme.tertiaryContainer, scheme.onTertiaryContainer))
+                    add(AppTagMeta(resources.getString(R.string.main_tag_dual), scheme.tertiaryContainer, scheme.onTertiaryContainer))
                 }
                 if (app.inBatteryWhiteSet) {
-                    add(AppTagMeta("电池白名单", scheme.primary, scheme.onPrimary, fontSizeSp = 9f))
+                    add(AppTagMeta(resources.getString(R.string.main_tag_battery_whitelist), scheme.primary, scheme.onPrimary, fontSizeSp = 9f))
                 }
                 if (app.isSystem) {
                     add(AppTagMeta("SYSTEM", scheme.secondaryContainerVariant, scheme.onSecondaryContainerVariant))
                 }
                 if (app.inWhiteSet) {
-                    add(AppTagMeta("免冻白名单", scheme.primary, scheme.onPrimary, fontSizeSp = 9f))
+                    add(AppTagMeta(resources.getString(R.string.main_tag_freeze_whitelist), scheme.primary, scheme.onPrimary, fontSizeSp = 9f))
                 }
                 if (app.inMessageSet) {
-                    add(AppTagMeta("消息应用", scheme.tertiaryContainer, scheme.onTertiaryContainer, fontSizeSp = 9f))
+                    add(AppTagMeta(resources.getString(R.string.main_tag_message_app), scheme.tertiaryContainer, scheme.onTertiaryContainer, fontSizeSp = 9f))
                 }
                 if (app.inForceFreezeSet) {
-                    add(AppTagMeta("强制冻结", scheme.error, scheme.onError, fontSizeSp = 9f))
+                    add(AppTagMeta(resources.getString(R.string.main_tag_force_freeze), scheme.error, scheme.onError, fontSizeSp = 9f))
                 }
                 if (app.inNotFreezeFgsSet) {
-                    add(AppTagMeta("FGS免冻", Color.Transparent, scheme.primary, border = scheme.primary))
+                    add(AppTagMeta(resources.getString(R.string.main_fgs_keep), Color.Transparent, scheme.primary, border = scheme.primary))
                 }
                 app.oomProtectAdj?.let { adj ->
                     add(
                         AppTagMeta(
-                            label = io.github.univers629.millet.core.OomProtectLevel.fromAdj(adj).shortLabel,
+                            label = context.txt(io.github.univers629.millet.core.OomProtectLevel.fromAdj(adj).shortLabel),
                             bg = Color.Transparent,
                             fg = scheme.primary,
                             border = scheme.primary,
@@ -501,22 +510,22 @@ private fun AppItemCardMiuix(
                     )
                 }
                 if (app.inDownloadProtectSet) {
-                    add(AppTagMeta("下载防冻", Color.Transparent, scheme.primary, border = scheme.primary))
+                    add(AppTagMeta(resources.getString(R.string.main_tag_download_protect), Color.Transparent, scheme.primary, border = scheme.primary))
                 }
                 if (app.inBlockThawSet) {
-                    add(AppTagMeta("禁止解冻", Color.Transparent, scheme.error, border = scheme.error))
+                    add(AppTagMeta(resources.getString(R.string.main_tag_block_thaw), Color.Transparent, scheme.error, border = scheme.error))
                 }
                 if (app.inForbidSyncSet) {
-                    add(AppTagMeta("禁止同步", Color.Transparent, scheme.error, border = scheme.error))
+                    add(AppTagMeta(resources.getString(R.string.main_tag_forbid_sync), Color.Transparent, scheme.error, border = scheme.error))
                 }
                 if (app.inCloudDozeWhite) {
-                    add(AppTagMeta("云免冻", Color.Transparent, scheme.onSurfaceVariantSummary, border = scheme.outline))
+                    add(AppTagMeta(resources.getString(R.string.main_cloud_doze_short), Color.Transparent, scheme.onSurfaceVariantSummary, border = scheme.outline))
                 }
                 if (app.inCloudFrozenWhite) {
-                    add(AppTagMeta("云墓碑白", Color.Transparent, scheme.onSurfaceVariantSummary, border = scheme.outline))
+                    add(AppTagMeta(resources.getString(R.string.main_cloud_frozen_short), Color.Transparent, scheme.onSurfaceVariantSummary, border = scheme.outline))
                 }
                 if (app.inCloudLaunchAllow) {
-                    add(AppTagMeta("云启动放行", Color.Transparent, scheme.onSurfaceVariantSummary, border = scheme.outline))
+                    add(AppTagMeta(resources.getString(R.string.main_cloud_launch_short), Color.Transparent, scheme.onSurfaceVariantSummary, border = scheme.outline))
                 }
             }
         }
@@ -604,15 +613,16 @@ private fun PolicyHubCards(
     onOpenTemplates: () -> Unit,
     onOpenCloudWhitelist: () -> Unit,
 ) {
+    val templatesText = pluralStringResource(R.plurals.main_hub_templates, templateCount, templateCount)
     val templateSubtitle = if (summary.appliedApps > 0) {
-        "$templateCount 套模板 · ${summary.appliedApps} 个在用"
+        stringResource(R.string.main_hub_templates_in_use, templatesText, summary.appliedApps)
     } else {
-        "$templateCount 套模板"
+        templatesText
     }
     val cloudSubtitle = when {
-        summary.cloudInstalledCount > 0 -> "3 份名单 · 本机 ${summary.cloudInstalledCount} 个"
-        cloudLists != null && !cloudLists.isEmpty -> "已读取 · 本机无匹配"
-        else -> "尚未读取到云名单"
+        summary.cloudInstalledCount > 0 -> stringResource(R.string.main_hub_cloud_count, summary.cloudInstalledCount)
+        cloudLists != null && !cloudLists.isEmpty -> stringResource(R.string.main_hub_cloud_no_match)
+        else -> stringResource(R.string.main_hub_cloud_not_loaded)
     }
     Row(
         modifier = Modifier
@@ -623,14 +633,14 @@ private fun PolicyHubCards(
     ) {
         PolicyEntryCard(
             icon = MiuixIcons.Symbol.ListView,
-            title = "策略模板",
+            title = stringResource(R.string.main_hub_templates_title),
             subtitle = templateSubtitle,
             onClick = onOpenTemplates,
             modifier = Modifier.weight(1f),
         )
         PolicyEntryCard(
             icon = MiuixIcons.Symbol.CloudFill,
-            title = "官方云白名单",
+            title = stringResource(R.string.main_official_cloud_whitelist),
             subtitle = cloudSubtitle,
             onClick = onOpenCloudWhitelist,
             modifier = Modifier.weight(1f),

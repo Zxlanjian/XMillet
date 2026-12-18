@@ -2,6 +2,7 @@ package io.github.univers629.millet.ui.util
 
 import android.content.Context
 import android.provider.Settings
+import io.github.univers629.millet.R
 import io.github.univers629.millet.core.BatteryPolicyJournal
 import io.github.univers629.millet.core.Logger
 import io.github.univers629.millet.core.NoRestrictSync
@@ -29,6 +30,8 @@ object ModuleCleanupHelper {
         revertBatteryPolicies: Boolean,
         pausePersistence: Boolean = false,
     ): CleanupUiResult = withContext(Dispatchers.IO) {
+        val res = context.resources
+        val separator = context.getString(R.string.settings_cleanup_list_separator)
         val journal = if (revertBatteryPolicies) BatteryPolicyJournal.readAll(context) else emptyMap()
 
         val viaModule = PowerKeeperBinderClient.cleanupResidue(
@@ -41,17 +44,17 @@ object ModuleCleanupHelper {
                 BatteryPolicyJournal.clear(context)
             }
             val details = buildList {
-                add("清理系统文件 ${viaModule.deletedFilesCount} 项")
+                add(res.getQuantityString(R.plurals.settings_cleanup_files, viaModule.deletedFilesCount, viaModule.deletedFilesCount))
                 if (viaModule.removedNoRestrictCount > 0) {
-                    add("回收旧版免冻键 ${viaModule.removedNoRestrictCount} 项")
+                    add(res.getQuantityString(R.plurals.settings_cleanup_legacy_keys, viaModule.removedNoRestrictCount, viaModule.removedNoRestrictCount))
                 }
                 if (viaModule.revertedBatteryCount > 0) {
-                    add("还原省电策略 ${viaModule.revertedBatteryCount} 项")
+                    add(res.getQuantityString(R.plurals.settings_cleanup_reverted, viaModule.revertedBatteryCount, viaModule.revertedBatteryCount))
                 }
             }
             return@withContext CleanupUiResult(
                 success = true,
-                summary = "清理完成（${details.joinToString("，")}）",
+                summary = context.getString(R.string.settings_cleanup_done, details.joinToString(separator)),
             )
         }
 
@@ -62,7 +65,7 @@ object ModuleCleanupHelper {
         if (!RootHelper.isRootGranted) {
             return@withContext CleanupUiResult(
                 success = false,
-                summary = "模块未激活且无 Root 权限，请先激活模块或授予 Root 后再清理",
+                summary = context.getString(R.string.settings_cleanup_no_root),
             )
         }
 
@@ -105,15 +108,15 @@ object ModuleCleanupHelper {
         if (!execOk) {
             return@withContext CleanupUiResult(
                 success = false,
-                summary = "Root 清理执行失败，请检查授权状态",
+                summary = context.getString(R.string.settings_cleanup_root_failed),
             )
         }
         val parts = buildList {
-            add("已清除系统残留目录与强制 Doze")
-            if (removedLegacy > 0) add("回收旧版免冻键 $removedLegacy 项")
-            if (revertedCount > 0) add("还原省电策略 $revertedCount 项")
+            add(context.getString(R.string.settings_cleanup_root_done))
+            if (removedLegacy > 0) add(res.getQuantityString(R.plurals.settings_cleanup_legacy_keys, removedLegacy, removedLegacy))
+            if (revertedCount > 0) add(res.getQuantityString(R.plurals.settings_cleanup_reverted, revertedCount, revertedCount))
         }
-        CleanupUiResult(success = true, summary = parts.joinToString("，"))
+        CleanupUiResult(success = true, summary = parts.joinToString(separator))
     }
 
     internal fun shellSingleQuote(raw: String): String =

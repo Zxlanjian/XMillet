@@ -49,6 +49,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import io.github.univers629.millet.R
+import io.github.univers629.millet.ui.util.txt
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
@@ -127,7 +132,7 @@ fun AppProfileRoute(
 
     LaunchedEffect(vm) {
         vm.toastEvents.collect { msg ->
-            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.txt(msg), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -165,6 +170,7 @@ fun AppProfileContent(
     onSetIgnoreNetworkWake: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scrollBehavior = MiuixScrollBehavior()
     val pageListState = rememberLazyListState()
     val enableBlur = LocalEnableBlur.current
@@ -188,7 +194,7 @@ fun AppProfileContent(
     val inNotFreezeFgs = uiState.inNotFreezeFgs
     val inIgnoreNetworkWake = uiState.inIgnoreNetworkWake
     val systemUnrestricted = uiState.systemUnrestricted
-    val systemPolicyLabel = uiState.systemPolicyLabel
+    val systemPolicyLabel = txt(uiState.systemPolicyLabel)
     val isAppFrozen = uiState.isAppFrozen
     val hasRunningProcess = appProcesses.any { it.freezeState == RootHelper.FreezeState.RUNNING }
     val refreshProcesses = onRefreshProcesses
@@ -199,7 +205,7 @@ fun AppProfileContent(
             BlurredBar(backdrop, blurActive) {
                 MilletTopAppBar(
                     color = barColor,
-                    title = "应用策略配置",
+                    title = stringResource(R.string.policy_app_profile_title),
                     navigationIcon = {
                         BarIconButton(onClick = onBack) {
                             val layoutDirection = LocalLayoutDirection.current
@@ -210,7 +216,7 @@ fun AppProfileContent(
                                         if (layoutDirection == LayoutDirection.Rtl) scaleX = -1f
                                     },
                                 painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
-                                contentDescription = "返回",
+                                contentDescription = stringResource(R.string.policy_cd_back),
                                 tint = colorScheme.onBackground
                             )
                         }
@@ -218,7 +224,7 @@ fun AppProfileContent(
                     actions = {
                         BarIconButton(
                             icon = XMilletIcons.Snowflake,
-                            contentDescription = if (isAppFrozen) "已冻结状态" else "未冻结诊断",
+                            contentDescription = if (isAppFrozen) stringResource(R.string.policy_cd_frozen_state) else stringResource(R.string.policy_cd_unfrozen_diagnosis),
                             tint = when {
                                 isAppFrozen -> colorScheme.primary
                                 hasRunningProcess -> Color(0xFFFF9500)
@@ -228,7 +234,7 @@ fun AppProfileContent(
                         )
                         BarIconButton(
                             icon = MiuixIcons.Symbol.MoreCircle,
-                            contentDescription = "更多操作",
+                            contentDescription = stringResource(R.string.policy_cd_more_actions),
                             onClick = { showTopPopup.value = true },
                             holdDownState = showTopPopup.value,
                             anchor = menuAnchor,
@@ -243,8 +249,8 @@ fun AppProfileContent(
                     onDismissRequest = { showTopPopup.value = false },
                     content = {
                         val items = listOf(
-                            "启动该应用",
-                            "系统应用详情页"
+                            stringResource(R.string.policy_menu_launch_app),
+                            stringResource(R.string.policy_menu_app_details)
                         )
                         items.forEachIndexed { idx, text ->
                             MilletMenuItem(
@@ -260,7 +266,7 @@ fun AppProfileContent(
                                             if (launchIntent != null) {
                                                 try { context.startActivity(launchIntent) } catch (_: Throwable) {}
                                             } else {
-                                                Toast.makeText(context, "该应用无桌面启动入口", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, resources.getString(R.string.policy_toast_no_launcher_entry), Toast.LENGTH_SHORT).show()
                                             }
                                         }
                                         1 -> {
@@ -348,7 +354,7 @@ fun AppProfileContent(
                             ) {
                                 if (app.isDualApp) {
                                     StatusTagMiuix(
-                                        label = "双开",
+                                        label = stringResource(R.string.policy_tag_dual_app),
                                         backgroundColor = colorScheme.tertiaryContainer,
                                         contentColor = colorScheme.onTertiaryContainer
                                     )
@@ -379,9 +385,9 @@ fun AppProfileContent(
                                 .padding(horizontal = 12.dp)
                                 .padding(bottom = 12.dp),
                             message = if (inForceFreeze) {
-                                "系统省电策略为「无限制 (MILLET_NO_RESTRICT_APP)」；已开启强制冻结，模块将在冻结过滤与息屏时绕过该无限制豁免。"
+                                stringResource(R.string.policy_profile_unrestricted_warning_force)
                             } else {
-                                "系统省电策略为「无限制 (MILLET_NO_RESTRICT_APP)」，系统原生会跳过常规墓碑冻结；如需正常冻结，请点下方前往系统设置切换为「智能限制后台运行」。"
+                                stringResource(R.string.policy_profile_unrestricted_warning)
                             },
                             level = WarningLevel.Notice
                         )
@@ -398,7 +404,7 @@ fun AppProfileContent(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         SmallTitle(
-                            text = "进程快照 (${appProcesses.size})",
+                            text = stringResource(R.string.policy_profile_process_snapshot_title, appProcesses.size),
                             modifier = Modifier.weight(1f)
                         )
                         IconButton(
@@ -408,7 +414,7 @@ fun AppProfileContent(
                         ) {
                             Icon(
                                 painter = rememberSymbolPainter(MiuixIcons.Symbol.Refresh),
-                                contentDescription = "刷新进程状态",
+                                contentDescription = stringResource(R.string.policy_cd_refresh_processes),
                                 tint = colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -424,7 +430,7 @@ fun AppProfileContent(
                     ) {
                         if (processSnapshotUnavailable && appProcesses.isNotEmpty()) {
                             Text(
-                                text = "进程快照不可用，本次采集失败；保留上次成功快照。",
+                                text = stringResource(R.string.policy_profile_snapshot_failed_kept),
                                 fontSize = 12.sp,
                                 color = colorScheme.onSurfaceVariantSummary,
                                 modifier = Modifier.padding(bottom = 8.dp)
@@ -441,10 +447,10 @@ fun AppProfileContent(
                             ) {
                                 Text(
                                     text = when {
-                                        isScanningProcesses -> "正在扫描进程..."
-                                        processSnapshotUnavailable -> "进程快照不可用"
-                                        !hasScannedProcesses -> "正在准备进程快照..."
-                                        else -> "快照中没有该 UID 的进程"
+                                        isScanningProcesses -> stringResource(R.string.policy_profile_scanning)
+                                        processSnapshotUnavailable -> stringResource(R.string.policy_profile_snapshot_unavailable)
+                                        !hasScannedProcesses -> stringResource(R.string.policy_profile_snapshot_preparing)
+                                        else -> stringResource(R.string.policy_profile_no_process)
                                     },
                                     fontWeight = FontWeight.Medium,
                                     fontSize = 14.sp,
@@ -453,10 +459,10 @@ fun AppProfileContent(
                                 Spacer(Modifier.height(4.dp))
                                 Text(
                                     text = when {
-                                        isScanningProcesses -> "请稍候..."
-                                        processSnapshotUnavailable -> "本次采集失败，点击刷新可重试"
-                                        !hasScannedProcesses -> "转场结束后立即读取进程表"
-                                        else -> "仅表示本次采集未返回目标 UID 的进程，不推断原因"
+                                        isScanningProcesses -> stringResource(R.string.policy_profile_please_wait)
+                                        processSnapshotUnavailable -> stringResource(R.string.policy_profile_snapshot_failed_retry)
+                                        !hasScannedProcesses -> stringResource(R.string.policy_profile_snapshot_after_transition)
+                                        else -> stringResource(R.string.policy_profile_no_process_hint)
                                     },
                                     fontSize = 12.sp,
                                     color = colorScheme.onSurfaceVariantSummary
@@ -474,14 +480,14 @@ fun AppProfileContent(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "共 ${appProcesses.size} 个进程",
+                                    text = pluralStringResource(R.plurals.policy_profile_process_count, appProcesses.size, appProcesses.size),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colorScheme.onSurfaceVariantSummary
                                 )
                                 if (totalMemFormatted.isNotEmpty()) {
                                     Text(
-                                        text = "总物理内存：$totalMemFormatted",
+                                        text = stringResource(R.string.policy_profile_total_memory, totalMemFormatted),
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = colorScheme.primary
@@ -515,7 +521,7 @@ fun AppProfileContent(
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Text(
-                                                    text = if (isMain) "● 主进程 " else "○ 子进程 ",
+                                                    text = if (isMain) stringResource(R.string.policy_profile_main_process) else stringResource(R.string.policy_profile_sub_process),
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 13.sp,
                                                     color = if (isMain) colorScheme.primary else colorScheme.onSurfaceVariantSummary
@@ -539,21 +545,21 @@ fun AppProfileContent(
                                             when (proc.freezeState) {
                                                 RootHelper.FreezeState.FROZEN -> {
                                                     StatusTagMiuix(
-                                                        label = if (modeColor != null) FreezeModeLabels.processLabel(modeType) else "已冻结（方式未知）",
+                                                        label = if (modeColor != null) txt(FreezeModeLabels.processLabel(modeType)) else stringResource(R.string.policy_profile_frozen_unknown_mode),
                                                         backgroundColor = if (modeColor != null) Color(modeColor) else colorScheme.primary,
                                                         contentColor = Color.White
                                                     )
                                                 }
                                                 RootHelper.FreezeState.RUNNING -> {
                                                     StatusTagMiuix(
-                                                        label = "未冻结",
+                                                        label = stringResource(R.string.policy_profile_not_frozen),
                                                         backgroundColor = colorScheme.secondaryContainerVariant,
                                                         contentColor = colorScheme.onSecondaryContainerVariant
                                                     )
                                                 }
                                                 RootHelper.FreezeState.UNKNOWN -> {
                                                     StatusTagMiuix(
-                                                        label = "冻结状态未知",
+                                                        label = stringResource(R.string.policy_profile_freeze_state_unknown),
                                                         backgroundColor = colorScheme.secondaryContainerVariant,
                                                         contentColor = colorScheme.onSecondaryContainerVariant
                                                     )
@@ -564,15 +570,15 @@ fun AppProfileContent(
                                         // 核心指标行 1：实际物理内存与 PID
                                         val rssText = RootHelper.formatMemSize(proc.rssKb).ifEmpty { "0 KB" }
                                         Text(
-                                            text = "物理内存: $rssText · PID: ${proc.pid}",
+                                            text = stringResource(R.string.policy_profile_proc_memory_pid, rssText, proc.pid),
                                             fontSize = 12.sp,
                                             color = colorScheme.onSurfaceVariantSummary
                                         )
 
                                         // 核心指标行 2：运行时长与内核等待通道
-                                        val uptimeText = proc.uptime.ifEmpty { "存活中" }
+                                        val uptimeText = txt(proc.uptime).ifEmpty { stringResource(R.string.policy_profile_alive) }
                                         Text(
-                                            text = "运行时长: $uptimeText · 内核通道: ${proc.wchan}",
+                                            text = stringResource(R.string.policy_profile_proc_uptime_wchan, uptimeText, proc.wchan),
                                             fontSize = 12.sp,
                                             color = colorScheme.onSurfaceVariantSummary.copy(alpha = 0.85f)
                                         )
@@ -590,7 +596,7 @@ fun AppProfileContent(
                                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                                             ) {
                                                 Text(
-                                                    text = "挂载服务 (${proc.services.size} 个):",
+                                                    text = pluralStringResource(R.plurals.policy_profile_services_count, proc.services.size, proc.services.size),
                                                     fontSize = 11.sp,
                                                     fontWeight = FontWeight.SemiBold,
                                                     color = colorScheme.primary
@@ -609,7 +615,7 @@ fun AppProfileContent(
                                             }
                                         } else {
                                             Text(
-                                                text = "挂载服务: 无活跃服务",
+                                                text = stringResource(R.string.policy_profile_services_none),
                                                 fontSize = 11.sp,
                                                 color = colorScheme.onSurfaceVariantSummary.copy(alpha = 0.65f)
                                             )
@@ -623,7 +629,7 @@ fun AppProfileContent(
 
                 // 4. 冻结豁免与消息策略组
                 item(key = "exemption_policies") {
-                    SmallTitle(text = "冻结豁免与保活策略")
+                    SmallTitle(text = stringResource(R.string.policy_profile_section_exemption))
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -641,11 +647,11 @@ fun AppProfileContent(
                                     tint = colorScheme.onBackground
                                 )
                             },
-                            title = "加入 XMillet 免冻结白名单",
+                            title = stringResource(R.string.policy_profile_white_title),
                             summary = if (isDualApp) {
-                                "此双开实例加入模块免冻结名单，并关闭冲突策略；不修改系统包名级省电策略"
+                                stringResource(R.string.policy_profile_white_summary_dual)
                             } else {
-                                "永不冻结此应用（开启后自动关闭消息应用与强制冻结，并同步设为系统省电策略无限制）"
+                                stringResource(R.string.policy_profile_white_summary)
                             },
                             checked = inWhite,
                             onCheckedChange = onSetWhiteList
@@ -661,8 +667,8 @@ fun AppProfileContent(
                                     tint = colorScheme.onBackground
                                 )
                             },
-                            title = "设为消息应用",
-                            summary = "允许收到网络推送包后短暂解冻处理消息（与免冻结白名单、忽略网络唤醒互斥）",
+                            title = stringResource(R.string.policy_profile_message_title),
+                            summary = stringResource(R.string.policy_profile_message_summary),
                             checked = inMessage,
                             onCheckedChange = onSetMessageApp
                         )
@@ -677,15 +683,15 @@ fun AppProfileContent(
                                     tint = colorScheme.onBackground
                                 )
                             },
-                            title = "存在前台服务时不冻结",
-                            summary = "当 Aurogon 检测到活跃 ForegroundService 时阻止冻结（与免冻结白名单、强制冻结互斥）",
+                            title = stringResource(R.string.policy_profile_fgs_title),
+                            summary = stringResource(R.string.policy_profile_fgs_summary),
                             checked = inNotFreezeFgs,
                             onCheckedChange = onSetNotFreezeWhenHasFgs
                         )
                         val downloadProtectSummary = when {
-                            inWhite -> "当前已加入免冻结白名单，无需重复开启"
-                            inForceFreeze -> "当前已开启强制冻结，下载防误冻不会阻止强冻"
-                            else -> "仅在准备冻结时采样双向网速，超过 100 KB/s 时暂缓冻结，避免网盘/浏览器/游戏更新断流"
+                            inWhite -> stringResource(R.string.policy_profile_download_summary_in_white)
+                            inForceFreeze -> stringResource(R.string.policy_profile_download_summary_force)
+                            else -> stringResource(R.string.policy_profile_download_summary)
                         }
                         SwitchPreference(
                             startAction = {
@@ -698,20 +704,20 @@ fun AppProfileContent(
                                     tint = colorScheme.onBackground
                                 )
                             },
-                            title = "按需下载网速防误冻",
+                            title = stringResource(R.string.policy_profile_download_title),
                             summary = downloadProtectSummary,
                             checked = uiState.inDownloadProtect,
                             onCheckedChange = onSetDownloadProtect
                         )
                         val oomLevel = uiState.oomProtectLevel
                         val oomSummary = when {
-                            inWhite -> "当前已加入免冻结白名单，此项仅在应用处于冻结态时生效"
+                            inWhite -> stringResource(R.string.policy_profile_oom_summary_in_white)
                             oomLevel == OomProtectLevel.OFF ->
-                                "默认跟随系统内存回收顺序；低内存机型切回常重载时可调高优先级"
+                                stringResource(R.string.policy_profile_oom_summary_default)
                             !uiState.postFreezeCompactEnabled ->
-                                "冻结期间提升后台留存优先级（adj=${oomLevel.adj}）以降低 LMKD 查杀概率，解冻或回前台自动恢复（低内存机型建议开启「冻结后压缩内存」）"
+                                stringResource(R.string.policy_profile_oom_summary_raised_compact_hint, oomLevel.adj)
                             else ->
-                                "冻结期间提升后台留存优先级（adj=${oomLevel.adj}）以降低 LMKD 查杀概率，解冻或回前台自动恢复"
+                                stringResource(R.string.policy_profile_oom_summary_raised, oomLevel.adj)
                         }
                         MilletDropdownPreference(
                             startAction = {
@@ -724,9 +730,9 @@ fun AppProfileContent(
                                     tint = colorScheme.onBackground
                                 )
                             },
-                            title = "后台留存优先级",
+                            title = stringResource(R.string.policy_oom_title),
                             summary = oomSummary,
-                            items = OomProtectLevel.entries.map { it.label },
+                            items = OomProtectLevel.entries.map { txt(it.label) },
                             selectedIndex = oomLevel.ordinal,
                             onSelectedIndexChange = { index ->
                                 onSetOomProtectLevel(OomProtectLevel.fromIndex(index))
@@ -737,7 +743,7 @@ fun AppProfileContent(
 
                 // 5. 强力冻结与解冻压制组（带平滑折叠展开动画）
                 item(key = "force_freeze_policies") {
-                    SmallTitle(text = "强力冻结与唤醒压制")
+                    SmallTitle(text = stringResource(R.string.policy_section_force))
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -755,9 +761,8 @@ fun AppProfileContent(
                                     tint = colorScheme.onBackground
                                 )
                             },
-                            title = "强制冻结",
-                            summary = "低延迟视频解码、前台服务、按需下载等软保护不再生效，" +
-                                "（与免冻结白名单、前台服务时不冻结互斥）",
+                            title = stringResource(R.string.policy_profile_force_title),
+                            summary = stringResource(R.string.policy_profile_force_summary),
                             checked = inForceFreeze,
                             onCheckedChange = onSetForceFreeze
                         )
@@ -778,8 +783,8 @@ fun AppProfileContent(
                                             tint = colorScheme.onBackground
                                         )
                                     },
-                                    title = "禁止后台解冻",
-                                    summary = "仅放行 Activity 启动与切换前台解冻，强力压制其他后台唤醒",
+                                    title = stringResource(R.string.policy_profile_block_thaw_title),
+                                    summary = stringResource(R.string.policy_profile_block_thaw_summary),
                                     checked = inBlockThaw,
                                     onCheckedChange = onSetBlockThaw
                                 )
@@ -794,8 +799,8 @@ fun AppProfileContent(
                                             tint = colorScheme.onBackground
                                         )
                                     },
-                                    title = "阻止同步 Binder 唤醒",
-                                    summary = "拦截 Sync Binder 与 MilletHandler what=13 唤醒；勾选后 Check Binder 保护性解冻也会被拦，调用方可能等待 5 秒超时",
+                                    title = stringResource(R.string.policy_profile_forbid_sync_title),
+                                    summary = stringResource(R.string.policy_profile_forbid_sync_summary),
                                     checked = inForbidSync,
                                     onCheckedChange = onSetForbidSyncBinder
                                 )
@@ -810,8 +815,8 @@ fun AppProfileContent(
                                             tint = colorScheme.onBackground
                                         )
                                     },
-                                    title = "忽略网络唤醒",
-                                    summary = "不再因推送、网络变化唤醒该应用，冻结会一直保持到手动打开（与设为消息应用互斥；代价是消息延迟送达）",
+                                    title = stringResource(R.string.policy_profile_ignore_network_title),
+                                    summary = stringResource(R.string.policy_profile_ignore_network_summary),
                                     checked = inIgnoreNetworkWake,
                                     onCheckedChange = onSetIgnoreNetworkWake
                                 )
@@ -824,7 +829,7 @@ fun AppProfileContent(
                 //    真值来自 Settings.System.MILLET_NO_RESTRICT_APP，进页面自动读取，
                 //    没有「绑定 / 初始化」按钮；要改就去系统设置里改。
                 item(key = "system_battery_policy") {
-                    SmallTitle(text = "系统省电策略")
+                    SmallTitle(text = stringResource(R.string.policy_profile_section_system_battery))
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -842,9 +847,9 @@ fun AppProfileContent(
                                     tint = colorScheme.onBackground
                                 )
                             },
-                            title = "当前策略",
+                            title = stringResource(R.string.policy_profile_current_policy),
                             summary = if (isDualApp) {
-                                "$systemPolicyLabel；系统策略按包名共享，不能为双开独立设置；模块名单可按实例独立设置"
+                                stringResource(R.string.policy_profile_current_policy_dual, systemPolicyLabel)
                             } else {
                                 systemPolicyLabel
                             },

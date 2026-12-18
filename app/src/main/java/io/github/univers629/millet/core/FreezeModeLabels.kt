@@ -16,13 +16,13 @@ package io.github.univers629.millet.core
 object FreezeModeLabels {
 
     /** 判不出内核标记、但系统记账里已冻结时的中性叫法。 */
-    const val TOMBSTONE = "墓碑"
+    val TOMBSTONE: String = Tx.of("stats_freeze_mode_tombstone")
 
     /** 进程冻结方式的完整文案（详情页用）。 */
     fun processLabel(type: RootHelper.FreezerType): String = when (type) {
-        RootHelper.FreezerType.V2 -> "V2 墓碑"
-        RootHelper.FreezerType.V1 -> "V1 墓碑"
-        RootHelper.FreezerType.KILL -> "SIGSTOP 挂起"
+        RootHelper.FreezerType.V2 -> Tx.of("stats_freeze_mode_v2")
+        RootHelper.FreezerType.V1 -> Tx.of("stats_freeze_mode_v1")
+        RootHelper.FreezerType.KILL -> Tx.of("stats_freeze_mode_sigstop")
         RootHelper.FreezerType.UNKNOWN -> TOMBSTONE
     }
 
@@ -43,5 +43,5 @@ object FreezeModeLabels {
     }
 
     /** 内核冻结器能力的完整文案（关于页用），与进程状态区分开。 */
-    fun kernelLabel(mode: RootHelper.KernelFreezer): String = "内核冻结器 ${mode.label}"
+    fun kernelLabel(mode: RootHelper.KernelFreezer): String = Tx.of("stats_kernel_freezer_label", mode.label)
 }

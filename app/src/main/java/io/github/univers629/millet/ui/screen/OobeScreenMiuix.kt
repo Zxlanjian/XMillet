@@ -1,4 +1,5 @@
 package io.github.univers629.millet.ui.screen
+import androidx.compose.ui.res.stringResource
 import io.github.univers629.millet.ui.util.MilletSmallTopAppBar
 import io.github.univers629.millet.ui.util.BlurredBar
 import io.github.univers629.millet.ui.util.LocalBarBackdrop
@@ -82,6 +83,7 @@ import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -170,6 +172,7 @@ fun OobeScreenMiuix(
     onComplete: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val coroutineScope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
     val layoutDirection = LocalLayoutDirection.current
@@ -258,9 +261,9 @@ fun OobeScreenMiuix(
             Toast.makeText(
                 context,
                 if (requested) {
-                    "请在 LSPosed 中启用推荐作用域，首次启用或卸载重装后需重启手机生效"
+                    resources.getString(R.string.shell_oobe_enable_scope_hint)
                 } else {
-                    "请在 LSPosed 中启用推荐作用域，首次启用或卸载重装后需重启手机生效"
+                    resources.getString(R.string.shell_oobe_enable_scope_hint)
                 },
                 Toast.LENGTH_LONG
             ).show()
@@ -446,7 +449,7 @@ fun OobeScreenMiuix(
                                         navigationIcon = {
                                             BarIconButton(
                                                 icon = MiuixIcons.Symbol.Back,
-                                                contentDescription = "返回欢迎页",
+                                                contentDescription = stringResource(R.string.shell_oobe_back_to_welcome),
                                                 onClick = { handleBackToStartup() },
                                             )
                                         },
@@ -545,7 +548,7 @@ fun OobeScreenMiuix(
                                                 scaleX = 1f - p * 0.05f
                                                 scaleY = 1f - p * 0.05f
                                             },
-                                        text = "权限设置",
+                                        text = stringResource(R.string.shell_oobe_permissions_title),
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 32.sp,
                                         color = colorScheme.onSurface,
@@ -559,7 +562,7 @@ fun OobeScreenMiuix(
                                             scaleX = 1f - p * 0.05f
                                             scaleY = 1f - p * 0.05f
                                         },
-                                        text = "你可以稍后设置下列必要权限",
+                                        text = stringResource(R.string.shell_oobe_permissions_subtitle),
                                         fontSize = 14.sp,
                                         color = colorScheme.onSurfaceVariantSummary,
                                         textAlign = TextAlign.Center
@@ -598,7 +601,7 @@ fun OobeScreenMiuix(
                                     // 2. 核心系统权限卡片区域：Miuix 透光玻璃卡片（GlassCard）
                                     item(key = "permissions_card") {
                                         SmallTitle(
-                                            text = "系统与服务权限",
+                                            text = stringResource(R.string.shell_oobe_section_system_permissions),
                                             modifier = Modifier.fillMaxWidth()
                                         )
 
@@ -619,14 +622,14 @@ fun OobeScreenMiuix(
                                                         tint = colorScheme.onSurface,
                                                     )
                                                 },
-                                                title = "在 Xposed 管理器中激活",
-                                                summary = "在 LSPosed 中启用 XMillet，并勾选「系统框架」与「电量与性能」",
+                                                title = stringResource(R.string.shell_oobe_activate_xposed_title),
+                                                summary = stringResource(R.string.shell_oobe_activate_xposed_summary),
                                                 endActions = {
                                                     if (isLspActive) {
                                                         GrantedCheckIndicator()
                                                     } else {
                                                         StatusTagMiuix(
-                                                            label = "未激活",
+                                                            label = stringResource(R.string.shell_oobe_not_activated),
                                                             backgroundColor = colorScheme.secondaryContainerVariant,
                                                             contentColor = colorScheme.onSecondaryContainerVariant
                                                         )
@@ -646,14 +649,14 @@ fun OobeScreenMiuix(
                                                         tint = colorScheme.onSurface,
                                                     )
                                                 },
-                                                title = "允许读取所有应用列表",
-                                                summary = "用于在冻结策略中精确检索已安装用户应用与系统应用配置",
+                                                title = stringResource(R.string.shell_oobe_app_list_title),
+                                                summary = stringResource(R.string.shell_oobe_app_list_summary),
                                                 endActions = {
                                                     if (canReadApps) {
                                                         GrantedCheckIndicator()
                                                     } else {
                                                         StatusTagMiuix(
-                                                            label = "点击授权",
+                                                            label = stringResource(R.string.shell_oobe_tap_to_grant),
                                                             backgroundColor = colorScheme.secondaryContainerVariant,
                                                             contentColor = colorScheme.onSecondaryContainerVariant
                                                         )
@@ -661,7 +664,7 @@ fun OobeScreenMiuix(
                                                 },
                                                 onClick = {
                                                     if (canReadApps) {
-                                                        Toast.makeText(context, "已获得读取应用列表权限", Toast.LENGTH_SHORT).show()
+                                                        Toast.makeText(context, resources.getString(R.string.shell_oobe_app_list_granted), Toast.LENGTH_SHORT).show()
                                                     } else {
                                                         requestAppListPermission()
                                                     }
@@ -685,7 +688,7 @@ fun OobeScreenMiuix(
                                 ) {
                                     if (!isLspActive) {
                                         OobePermissionWarningButton(
-                                            text = "没有获取到权限，应用将为未激活状态",
+                                            text = stringResource(R.string.shell_oobe_warn_not_activated),
                                             containerColor = Color(0xFFE23B2E),
                                             contentColor = Color.White,
                                             onClick = openLspManager,
@@ -693,7 +696,7 @@ fun OobeScreenMiuix(
                                         Spacer(Modifier.height(10.dp))
                                     } else if (!canReadApps) {
                                         OobePermissionWarningButton(
-                                            text = "没有获取到应用列表权限，无法显示具体应用",
+                                            text = stringResource(R.string.shell_oobe_warn_no_app_list),
                                             containerColor = Color(0xFFF2A93B),
                                             contentColor = Color(0xFF3A2A00),
                                             onClick = requestAppListPermission,
@@ -713,7 +716,7 @@ fun OobeScreenMiuix(
                                         )
                                     ) {
                                         Text(
-                                            text = if (isLspActive && canReadApps) "完成并进入" else "完成",
+                                            text = if (isLspActive && canReadApps) stringResource(R.string.shell_oobe_finish_and_enter) else stringResource(R.string.shell_oobe_finish),
                                             fontSize = 16.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
@@ -923,7 +926,7 @@ private fun OobeStartupContent(
 
                     // 副标题：下方按钮同款流光玻璃材质，透出流动光彩
                     Text(
-                        text = "小米官方墓碑millet的增强模块",
+                        text = stringResource(R.string.shell_oobe_tagline),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
@@ -1005,7 +1008,7 @@ private fun OobeStartupContent(
                             if (!isTransitioning) {
                                 Icon(
                                     painter = painterResource(id = R.drawable.ic_oobe_arrow),
-                                    contentDescription = "下一步",
+                                    contentDescription = stringResource(R.string.shell_oobe_next),
                                     tint = Color.White,
                                     modifier = Modifier.size(width = 30.dp, height = 21.dp)
                                 )
@@ -1073,7 +1076,7 @@ private fun GrantedCheckIndicator() {
     ) {
         Icon(
             painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
-            contentDescription = "已授予",
+            contentDescription = stringResource(R.string.shell_oobe_granted),
             tint = colorScheme.primary,
             modifier = Modifier.size(20.dp)
         )

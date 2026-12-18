@@ -1,8 +1,10 @@
 package io.github.univers629.millet.ui.vm
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.univers629.millet.R
 import io.github.univers629.millet.core.CloudListCodec
 import io.github.univers629.millet.core.PrefsDefaults
 import io.github.univers629.millet.core.PrefsKeys
@@ -23,29 +25,29 @@ import kotlinx.coroutines.launch
 
 /** PowerKeeper 云端配置库的三条白名单分类。 */
 enum class CloudWhitelistTab(
-    val title: String,
+    @StringRes val titleRes: Int,
     val configKey: String,
     /** 界面上展示的名单键名：首字母大写（系统云端配置库里是驼峰 / 小驼峰）。 */
     val displayKey: String,
-    val description: String,
+    @StringRes val descriptionRes: Int,
 ) {
     DOZE(
-        title = "云免冻",
+        titleRes = R.string.main_cloud_doze_short,
         configKey = "dozeWhiteListApps",
         displayKey = "DozeWhiteListApps",
-        description = "Doze 深度休眠云端白名单：进入深度休眠时由系统豁免的应用。",
+        descriptionRes = R.string.main_cloud_tab_doze_desc,
     ),
     FROZEN(
-        title = "云墓碑白",
+        titleRes = R.string.main_cloud_frozen_short,
         configKey = "FrozenNewWhiteList",
         displayKey = "FrozenNewWhiteList",
-        description = "新版墓碑云端白名单：PowerKeeper / Greezer 官方默认免冻结名单。",
+        descriptionRes = R.string.main_cloud_tab_frozen_desc,
     ),
     LAUNCH(
-        title = "云启动放行",
+        titleRes = R.string.main_cloud_launch_short,
         configKey = "launchRestrict",
         displayKey = "LaunchRestrict",
-        description = "启动限制云端放行名单：受限时段内仍允许后台启动的应用。",
+        descriptionRes = R.string.main_cloud_tab_launch_desc,
     );
 
     fun packagesOf(lists: CloudListCodec.CloudLists): Set<String> = when (this) {

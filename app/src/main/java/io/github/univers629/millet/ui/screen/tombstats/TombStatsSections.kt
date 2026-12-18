@@ -1,5 +1,6 @@
 package io.github.univers629.millet.ui.screen.tombstats
 
+import io.github.univers629.millet.ui.util.txt
 import io.github.univers629.millet.ui.component.ProgressiveDialogLayout
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.basic.InputField
@@ -48,7 +49,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import android.content.res.Resources
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -71,9 +75,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -83,6 +90,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.univers629.millet.R
 import io.github.univers629.millet.core.StatsEventKind
 import io.github.univers629.millet.core.StatsTimeBucket
 import io.github.univers629.millet.core.StatsWindow
@@ -241,23 +249,23 @@ internal fun LazyListScope.statsContent(
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatTile(
-                    title = "冻结次数",
+                    title = stringResource(R.string.stats_tile_freezes),
                     value = formatCount(snap.freezeCount),
-                    unit = "次",
+                    unit = pluralStringResource(R.plurals.stats_unit_times, snap.freezeCount),
                     modifier = Modifier.weight(1f),
                 )
                 StatTile(
-                    title = "后台唤醒",
+                    title = stringResource(R.string.stats_tile_background_wakes),
                     value = formatCount(snap.backgroundWakeCount),
-                    unit = "次",
+                    unit = pluralStringResource(R.plurals.stats_unit_times, snap.backgroundWakeCount),
                     modifier = Modifier.weight(1f),
                 )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatTile(
-                    title = "拦截唤醒",
+                    title = stringResource(R.string.stats_tile_intercepted_wakes),
                     value = formatCount(snap.interceptCount),
-                    unit = "次",
+                    unit = pluralStringResource(R.plurals.stats_unit_times, snap.interceptCount),
                     modifier = Modifier.weight(1f),
                     accent = true,
                 )
@@ -267,9 +275,9 @@ internal fun LazyListScope.statsContent(
                     .distinct()
                     .count()
                 StatTile(
-                    title = "后台唤醒应用数",
+                    title = stringResource(R.string.stats_tile_background_wake_apps),
                     value = formatCount(backgroundWakeAppCount),
-                    unit = "个",
+                    unit = pluralStringResource(R.plurals.stats_unit_apps, backgroundWakeAppCount),
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -289,13 +297,17 @@ internal fun LazyListScope.statsContent(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "系统记录",
+                    text = stringResource(R.string.stats_system_records),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                     color = colorScheme.onSurface,
                 )
                 Text(
-                    text = "冻结 ${formatCount(snap.freezeCount)} 次 · 解冻 ${formatCount(snap.totalWakeCount)} 次",
+                    text = stringResource(
+                        R.string.stats_freeze_thaw_counts,
+                        formatCount(snap.freezeCount),
+                        formatCount(snap.totalWakeCount),
+                    ),
                     fontSize = 13.sp,
                     color = colorScheme.onSurfaceVariantSummary,
                 )
@@ -304,7 +316,7 @@ internal fun LazyListScope.statsContent(
     }
 
     if ("wake_reasons" in visibleSections) item(key = "wake_reasons") {
-        SmallTitle(text = "系统解冻记录 · 原因")
+        SmallTitle(text = stringResource(R.string.stats_thaw_records_by_reason))
         Card(
             modifier = Modifier
                 .fillMaxWidth()
@@ -318,7 +330,9 @@ internal fun LazyListScope.statsContent(
     if (snap.buckets.isNotEmpty() && "time_distribution" in visibleSections) {
         item(key = "time_distribution") {
             SmallTitle(
-                text = if (snap.window == StatsWindow.TODAY) "系统解冻记录 · 每小时" else "系统解冻记录 · 每天",
+                text = stringResource(
+                    if (snap.window == StatsWindow.TODAY) R.string.stats_thaw_records_hourly else R.string.stats_thaw_records_daily,
+                ),
             )
             Card(
                 modifier = Modifier
@@ -342,7 +356,8 @@ internal fun LazyListScope.statsContent(
         )
     }
 
-    if ("intervention" in visibleSections) item(key = "interventions") {        SmallTitle(text = "XMillet 干预")
+    if ("intervention" in visibleSections) item(key = "interventions") {
+        SmallTitle(text = stringResource(R.string.stats_section_intervention))
         Card(
             modifier = Modifier
                 .fillMaxWidth()
@@ -453,14 +468,14 @@ private fun ScreenOffBanner(snap: FreezeStatsSnapshot) {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = "息屏时系统解冻记录 ${formatCount(count)} 次",
+                    text = pluralStringResource(R.plurals.stats_screen_off_records, count, formatCount(count)),
                     style = rememberStatsHeadlineStyle(),
                 )
                 Text(
                     text = when {
-                        count == 0 -> "暂时没有记录，不代表所有应用一直冻结"
-                        interval > 0 -> "所有应用合计平均每 ${formatInterval(interval)} 一条记录，不是单个应用的唤醒间隔"
-                        else -> "这是系统记录，不能直接换算成消息条数或耗电量"
+                        count == 0 -> stringResource(R.string.stats_screen_off_none)
+                        interval > 0 -> stringResource(R.string.stats_screen_off_interval, formatInterval(interval))
+                        else -> stringResource(R.string.stats_screen_off_note)
                     },
                     fontSize = 12.sp,
                     color = colorScheme.onSurfaceVariantSummary,
@@ -487,13 +502,13 @@ private fun DozeAttributionCard(
         if (summary.sessionCount == 0) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = "暂无深度待机归因数据",
+                    text = stringResource(R.string.stats_doze_empty_title),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = colorScheme.onSurface,
                 )
                 Text(
-                    text = "息屏进入深度 Doze（IDLE / MAINTENANCE）连续满 30 秒并退出后，将自动汇总待机时长、纯净掉电速率与后台 CPU 耗时排行。",
+                    text = stringResource(R.string.stats_doze_empty_summary),
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                     color = colorScheme.onSurfaceVariantSummary,
@@ -507,9 +522,9 @@ private fun DozeAttributionCard(
                 val hours = summary.unpluggedDurationMillis / 3_600_000f
                 "%.1f%%/h".format(Locale.ROOT, summary.netBatteryDropPct / hours)
             }
-            summary.unpluggedDurationMillis > 0L -> "未满3分钟"
-            summary.recentSessions.any { it.chargedDuringSession } -> "充电会话"
-            else -> "待积累"
+            summary.unpluggedDurationMillis > 0L -> stringResource(R.string.stats_doze_drop_under_3min)
+            summary.recentSessions.any { it.chargedDuringSession } -> stringResource(R.string.stats_doze_drop_charging)
+            else -> stringResource(R.string.stats_doze_drop_pending)
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -524,7 +539,7 @@ private fun DozeAttributionCard(
                         .background(colorScheme.surfaceContainerHighest)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
-                    Text("深睡时长", fontSize = 12.sp, color = colorScheme.onSurfaceVariantSummary)
+                    Text(stringResource(R.string.stats_doze_duration), fontSize = 12.sp, color = colorScheme.onSurfaceVariantSummary)
                     Text(
                         text = formatDuration(summary.totalDurationMillis),
                         fontSize = 16.sp,
@@ -532,7 +547,7 @@ private fun DozeAttributionCard(
                         color = colorScheme.onSurface,
                     )
                     Text(
-                        text = "${summary.sessionCount} 次 · 维护 ${summary.maintenanceCount} 次",
+                        text = stringResource(R.string.stats_doze_sessions_maintenance, summary.sessionCount, summary.maintenanceCount),
                         fontSize = 11.sp,
                         color = colorScheme.onSurfaceVariantSummary,
                         maxLines = 1,
@@ -546,7 +561,7 @@ private fun DozeAttributionCard(
                         .background(colorScheme.surfaceContainerHighest)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
-                    Text("纯净待机掉电", fontSize = 12.sp, color = colorScheme.onSurfaceVariantSummary)
+                    Text(stringResource(R.string.stats_doze_net_drop), fontSize = 12.sp, color = colorScheme.onSurfaceVariantSummary)
                     Text(
                         text = dropPerHourText,
                         fontSize = 16.sp,
@@ -555,9 +570,9 @@ private fun DozeAttributionCard(
                     )
                     Text(
                         text = if (summary.cpuSource == io.github.univers629.millet.core.CpuStatSource.NONE) {
-                            "来源: 系统历史记录"
+                            stringResource(R.string.stats_doze_source_history)
                         } else {
-                            "来源: ${summary.cpuSource.label}"
+                            stringResource(R.string.stats_doze_source, txt(summary.cpuSource.label))
                         },
                         fontSize = 11.sp,
                         color = colorScheme.onSurfaceVariantSummary,
@@ -569,7 +584,7 @@ private fun DozeAttributionCard(
 
             if (summary.allSessionsBackfilled()) {
                 Text(
-                    text = "最近会话均来自开机回填：实时状态迁移没有被记录，电量与 CPU 明细缺失。",
+                    text = stringResource(R.string.stats_doze_all_backfilled),
                     fontSize = 11.sp,
                     lineHeight = 16.sp,
                     color = colorScheme.onSurfaceVariantSummary,
@@ -581,7 +596,7 @@ private fun DozeAttributionCard(
                 val maxCpu = topApps.maxOfOrNull { it.cpuMillis }?.coerceAtLeast(1L) ?: 1L
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "深睡期后台 CPU 消耗 Top ${topApps.size}",
+                        text = stringResource(R.string.stats_doze_top_cpu, topApps.size),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         color = colorScheme.onSurfaceVariantSummary,
@@ -605,7 +620,7 @@ private fun DozeAttributionCard(
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        text = app.label,
+                                        text = txt(app.label),
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = colorScheme.onSurface,
@@ -632,9 +647,9 @@ private fun DozeAttributionCard(
             } else {
                 Text(
                     text = if (summary.cpuSource == io.github.univers629.millet.core.CpuStatSource.NONE) {
-                        "历史补齐会话不含单应用 CPU 明细，后续新进入的深睡将自动统计排行。"
+                        stringResource(R.string.stats_doze_no_cpu_history)
                     } else {
-                        "本次深睡期间未检测到 ≥100ms 的应用 CPU 增量。"
+                        stringResource(R.string.stats_doze_no_cpu_delta)
                     },
                     fontSize = 12.sp,
                     color = colorScheme.onSurfaceVariantSummary,
@@ -666,10 +681,9 @@ private fun DozeRecentSessionsSection(sessions: List<DozeSessionUiModel>) {
         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
         label = "dozeSessionArrow",
     )
-    val rows = remember(sessions) {
-        sessions.take(6).map { s ->
-            "${formatClock(s.startMillis)}–${formatClock(s.endMillis)} · ${formatDuration(s.durationMillis)}" to s.summaryLabel()
-        }
+    // 时长单位与会话摘要随语言变化，在组合内现算（最多 6 行，开销可忽略）。
+    val rows = sessions.take(6).map { s ->
+        "${formatClock(s.startMillis)}–${formatClock(s.endMillis)} · ${formatDuration(s.durationMillis)}" to txt(s.summaryLabel())
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -690,7 +704,7 @@ private fun DozeRecentSessionsSection(sessions: List<DozeSessionUiModel>) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "最近待机时段 (${sessions.size})",
+                text = stringResource(R.string.stats_doze_recent_sessions, sessions.size),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 color = colorScheme.primary,
@@ -698,7 +712,7 @@ private fun DozeRecentSessionsSection(sessions: List<DozeSessionUiModel>) {
             Spacer(Modifier.width(6.dp))
             Icon(
                 painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
-                contentDescription = "最近待机时段",
+                contentDescription = stringResource(R.string.stats_doze_recent_sessions_desc),
                 tint = colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier
                     .size(16.dp)
@@ -772,20 +786,22 @@ private fun WakeReasonSection(wake: Map<WakeCategory, Int>) {
             // 两行排布：摘要与「解冻记录」不再各占一半争宽，16sp 也不会折行。
             Column(Modifier.fillMaxWidth()) {
                 Text(
-                    text = "解冻记录 ${formatCount(total)} 次",
+                    text = pluralStringResource(R.plurals.stats_thaw_records_count, total, formatCount(total)),
                     style = rememberStatsHeadlineStyle(),
                 )
                 Spacer(Modifier.height(4.dp))
+                val wakeSummary = stringResource(R.string.stats_wake_summary, formatCount(bgCount), formatCount(userCount))
+                val passiveLabel = when {
+                    launchCount > 0 && moduleCount > 0 -> stringResource(R.string.stats_passive_launch_module)
+                    moduleCount > 0 -> stringResource(R.string.stats_wake_module_operation)
+                    else -> stringResource(R.string.stats_passive_launch)
+                }
+                val passiveText = formatCount(passiveCount)
                 Text(
                     text = buildString {
-                        append("后台唤醒 ${formatCount(bgCount)} · 前台活动 ${formatCount(userCount)}")
+                        append(wakeSummary)
                         if (passiveCount > 0) {
-                            val passiveLabel = when {
-                                launchCount > 0 && moduleCount > 0 -> "临时恢复/模块"
-                                moduleCount > 0 -> "模块操作"
-                                else -> "临时恢复"
-                            }
-                            append(" · $passiveLabel ${formatCount(passiveCount)}")
+                            append(" · $passiveLabel $passiveText")
                         }
                     },
                     fontSize = 14.sp,
@@ -820,7 +836,7 @@ private fun WakeReasonSection(wake: Map<WakeCategory, Int>) {
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = cat.label,
+                    text = txt(cat.label),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                     color = colorScheme.onSurface,
@@ -842,7 +858,7 @@ private fun WakeReasonSection(wake: Map<WakeCategory, Int>) {
             }
         }
         if (ordered.isEmpty()) {
-            Text("暂无系统解冻记录", fontSize = 13.sp, color = colorScheme.onSurfaceVariantSummary)
+            Text(stringResource(R.string.stats_no_thaw_records), fontSize = 13.sp, color = colorScheme.onSurfaceVariantSummary)
         }
     }
 }
@@ -871,26 +887,34 @@ private fun TimeDistributionSection(
             Column(Modifier.weight(1f)) {
                 if (showIndex >= 0) {
                     val b = buckets[showIndex]
-                    val prefix = if (selected in buckets.indices) "已选 · " else "峰值 · "
-                    val suffix = if (buckets.size == 24) " 时" else ""
+                    val bucketName = if (buckets.size == 24) {
+                        stringResource(R.string.stats_bucket_hour, b.label)
+                    } else {
+                        bucketLabel(b.label)
+                    }
+                    val head = stringResource(
+                        if (selected in buckets.indices) R.string.stats_bucket_selected else R.string.stats_bucket_peak,
+                        bucketName,
+                    )
+                    val totalText = pluralStringResource(R.plurals.stats_bucket_total, b.total, formatCount(b.total))
                     Text(
-                        text = "$prefix${b.label}$suffix  共 ${formatCount(b.total)} 次",
+                        text = "$head  $totalText",
                         style = rememberStatsHeadlineStyle(),
                     )
                     Text(
-                        text = "亮屏 ${formatCount(b.screenOnWakes)} · 息屏 ${formatCount(b.screenOffWakes)}",
+                        text = stringResource(R.string.stats_bucket_on_off, formatCount(b.screenOnWakes), formatCount(b.screenOffWakes)),
                         fontSize = 12.sp,
                         color = colorScheme.onSurfaceVariantSummary,
                     )
                 } else {
                     Text(
-                        text = "本时段暂无系统解冻高峰",
+                        text = stringResource(R.string.stats_bucket_no_peak),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
                         color = colorScheme.onSurfaceVariantSummary,
                     )
                     Text(
-                        text = "点按柱体可查看该时段亮屏与息屏唤醒明细",
+                        text = stringResource(R.string.stats_bucket_hint),
                         fontSize = 12.sp,
                         color = colorScheme.onSurfaceVariantSummary,
                     )
@@ -898,7 +922,7 @@ private fun TimeDistributionSection(
             }
             if (maxTotal > 0) {
                 Text(
-                    text = "峰 ${formatCount(maxTotal)}",
+                    text = stringResource(R.string.stats_bucket_peak_value, formatCount(maxTotal)),
                     fontSize = 11.sp,
                     color = colorScheme.onSurfaceVariantSummary,
                 )
@@ -936,7 +960,7 @@ private fun TimeDistributionSection(
             Row(Modifier.fillMaxWidth()) {
                 buckets.forEach { b ->
                     Text(
-                        text = b.label,
+                        text = bucketLabel(b.label),
                         fontSize = 10.sp,
                         color = colorScheme.onSurfaceVariantSummary,
                         textAlign = TextAlign.Center,
@@ -949,9 +973,9 @@ private fun TimeDistributionSection(
         }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            LegendDot(onColor, "亮屏")
+            LegendDot(onColor, stringResource(R.string.stats_wake_screen_on))
             Spacer(Modifier.width(16.dp))
-            LegendDot(offColor, "息屏")
+            LegendDot(offColor, stringResource(R.string.stats_screen_off))
         }
     }
 }
@@ -976,13 +1000,13 @@ private fun InterventionSection(snap: FreezeStatsSnapshot) {
     val maxRule = rules.maxOfOrNull { it.value }?.coerceAtLeast(1) ?: 1
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (rules.isEmpty()) {
-            Text("本时段内没有拦截唤醒", fontSize = 13.sp, color = colorScheme.onSurfaceVariantSummary)
+            Text(stringResource(R.string.stats_no_intercepts), fontSize = 13.sp, color = colorScheme.onSurfaceVariantSummary)
         } else {
             rules.forEach { (rule, n) ->
                 Column {
                     Row(Modifier.fillMaxWidth()) {
                         Text(
-                            rule.label,
+                            txt(rule.label),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = colorScheme.onSurface,
@@ -997,8 +1021,8 @@ private fun InterventionSection(snap: FreezeStatsSnapshot) {
         }
         Spacer(Modifier.height(2.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MiniMetric("保护免冻", snap.protectedCount, Modifier.weight(1f))
-            MiniMetric("阻止查杀", snap.killBlockedCount, Modifier.weight(1f))
+            MiniMetric(stringResource(R.string.stats_event_protect), snap.protectedCount, Modifier.weight(1f))
+            MiniMetric(stringResource(R.string.stats_event_kill_blocked), snap.killBlockedCount, Modifier.weight(1f))
         }
     }
 }
@@ -1017,13 +1041,12 @@ private fun MiniMetric(
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Text(label, fontSize = 12.sp, color = colorScheme.onSurfaceVariantSummary)
-        Text(value?.let(::formatCount) ?: "—", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
+        Text(value?.let { formatCount(it) } ?: "—", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
     }
 }
 
 private const val RANK_HEAD_COUNT = 10
 private const val RANK_ICON_PREWARM_LIMIT = 24
-private val RankModeLabels: List<String> = RankMode.entries.map { it.label }
 
 @Composable
 private fun AppRankSection(
@@ -1102,7 +1125,7 @@ private fun AppRankSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "应用排行",
+                text = stringResource(R.string.stats_section_rank),
                 style = MiuixTheme.textStyles.subtitle,
                 color = colorScheme.onBackgroundVariant,
                 modifier = Modifier.weight(1f),
@@ -1114,7 +1137,7 @@ private fun AppRankSection(
                 ) {
                     Icon(
                         painter = rememberSymbolPainter(MiuixIcons.Symbol.Filter),
-                        contentDescription = if (hideSystemApps) "显示系统应用" else "隐藏系统应用",
+                        contentDescription = stringResource(if (hideSystemApps) R.string.stats_show_system_apps else R.string.stats_hide_system_apps),
                         tint = if (hideSystemApps) colorScheme.primary else colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.size(20.dp),
                     )
@@ -1132,7 +1155,7 @@ private fun AppRankSection(
                     // 图标固定在标题行末尾，只用配色表达开合状态，避免切换图标造成的位置跳动。
                     Icon(
                         painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
-                        contentDescription = if (searchVisible) "收起搜索" else "搜索应用排行",
+                        contentDescription = stringResource(if (searchVisible) R.string.stats_collapse_search else R.string.stats_search_rank),
                         tint = if (searchVisible) colorScheme.primary else colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.size(20.dp),
                     )
@@ -1143,7 +1166,7 @@ private fun AppRankSection(
         Spacer(Modifier.height(RankSearchRowSpacing))
 
         RankModeTabRow(
-            tabs = RankModeLabels,
+            tabs = RankMode.entries.map { txt(it.label) },
             selectedIndex = modeIndex,
             onSelect = onModeIndexChange,
             modifier = Modifier.padding(horizontal = 12.dp),
@@ -1167,12 +1190,15 @@ private fun AppRankSection(
             if (head.isEmpty()) {
                 if (activeQuery.isNotBlank()) {
                     BasicComponent(
-                        title = "未找到匹配的应用",
-                        summary = "点击清空搜索词",
+                        title = stringResource(R.string.stats_search_no_match),
+                        summary = stringResource(R.string.stats_search_clear_hint),
                         onClick = { searchQuery = "" },
                     )
                 } else {
-                    BasicComponent(title = "暂无数据", summary = "本时段内没有符合条件的应用")
+                    BasicComponent(
+                        title = stringResource(R.string.stats_no_data),
+                        summary = stringResource(R.string.stats_no_data_summary),
+                    )
                 }
             }
             head.forEachIndexed { i, app ->
@@ -1277,7 +1303,11 @@ private fun RankOverflowSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = if (expanded) "收起" else "查看全部 $totalCount 个应用",
+                text = if (expanded) {
+                    stringResource(R.string.stats_collapse)
+                } else {
+                    pluralStringResource(R.plurals.stats_view_all_apps, totalCount, totalCount)
+                },
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 color = colorScheme.primary,
@@ -1285,7 +1315,7 @@ private fun RankOverflowSection(
             Spacer(Modifier.width(6.dp))
             Icon(
                 painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
-                contentDescription = if (expanded) "收起" else "查看全部",
+                contentDescription = stringResource(if (expanded) R.string.stats_collapse else R.string.stats_view_all),
                 tint = colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier
                     .size(16.dp)
@@ -1332,7 +1362,7 @@ private fun RankSearchField(
                 onSearch = { },
                 expanded = true,
                 onExpandedChange = { },
-                label = "搜索应用名、包名或 UID",
+                label = stringResource(R.string.stats_search_hint),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -1471,7 +1501,7 @@ private fun RankRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        text = app.label,
+                        text = txt(app.label),
                         fontSize = 15.sp,
                         fontWeight = FontWeight(550),
                         color = colorScheme.onSurface,
@@ -1482,7 +1512,7 @@ private fun RankRow(
                     if (app.members.size > 1) SharedUidTag()
                     if (app.isDualApp) {
                         StatusTagMiuix(
-                            label = "双开",
+                            label = stringResource(R.string.stats_tag_dual),
                             contentColor = colorScheme.primary,
                             backgroundColor = colorScheme.primary.copy(alpha = 0.12f),
                             fontSize = 10.sp,
@@ -1490,7 +1520,7 @@ private fun RankRow(
                         )
                     } else if (app.isSystem) {
                         StatusTagMiuix(
-                            label = "系统",
+                            label = stringResource(R.string.stats_tag_system),
                             contentColor = colorScheme.onSurfaceVariantSummary,
                             backgroundColor = colorScheme.surfaceContainerHigh,
                             fontSize = 10.sp,
@@ -1501,10 +1531,22 @@ private fun RankRow(
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = when (mode) {
-                        RankMode.WAKE -> "${formatCount(app.backgroundWakeCount)} 次"
+                        RankMode.WAKE -> pluralStringResource(
+                            R.plurals.stats_times,
+                            app.backgroundWakeCount,
+                            formatCount(app.backgroundWakeCount),
+                        )
                         RankMode.FROZEN -> formatDuration(app.frozenMillis)
-                        RankMode.INTERCEPT -> "${formatCount(app.interceptCount)} 次"
-                        RankMode.SYSTEM_RECORDS -> "冻结 ${formatCount(app.freezeCount)} · 解冻 ${formatCount(app.wakeByCategory.values.sum())}"
+                        RankMode.INTERCEPT -> pluralStringResource(
+                            R.plurals.stats_times,
+                            app.interceptCount,
+                            formatCount(app.interceptCount),
+                        )
+                        RankMode.SYSTEM_RECORDS -> stringResource(
+                            R.string.stats_rank_freeze_thaw,
+                            formatCount(app.freezeCount),
+                            formatCount(app.wakeByCategory.values.sum()),
+                        )
                     },
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
@@ -1534,7 +1576,7 @@ private fun RankRow(
             if (mode == RankMode.FROZEN && app.observedMillis > 0) {
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    text = "记账冻结占比 ${"%.0f".format(Locale.ROOT, app.frozenRatio * 100)}%",
+                    text = stringResource(R.string.stats_frozen_ratio, "%.0f".format(Locale.ROOT, app.frozenRatio * 100)),
                     fontSize = 11.sp,
                     color = colorScheme.onSurfaceVariantSummary,
                 )
@@ -1546,7 +1588,7 @@ private fun RankRow(
 @Composable
 private fun SharedUidTag() {
     StatusTagMiuix(
-        label = "共用统计",
+        label = stringResource(R.string.stats_tag_shared),
         contentColor = colorScheme.primary,
         backgroundColor = colorScheme.primary.copy(alpha = 0.12f),
         fontSize = 10.sp,
@@ -1563,7 +1605,7 @@ private fun RecentEventsSection(
     val visibleEvents = remember(events) { events.sortedByDescending { it.timeMillis }.take(15) }
     val appsByUid = remember(apps) { apps.associateBy { it.uid } }
     Column(Modifier.fillMaxWidth()) {
-        SmallTitle(text = "最近系统记录 (${visibleEvents.size})")
+        SmallTitle(text = stringResource(R.string.stats_recent_records, visibleEvents.size))
         Card(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1588,11 +1630,12 @@ private fun RecentEventRow(
     onClick: (() -> Unit)? = null,
 ) {
     val (tagText, tagColor) = when (e.kind) {
-        StatsEventKind.FREEZE -> "冻结记录" to colorScheme.primary
-        StatsEventKind.THAW -> (e.category?.label ?: "解冻记录") to (e.category?.displayColor() ?: colorScheme.onSurfaceVariantSummary)
-        StatsEventKind.INTERCEPT -> "已拦截" to statsSuccessColor()
-        StatsEventKind.PROTECT -> "保护免冻" to statsProtectColor()
-        StatsEventKind.KILL_BLOCKED -> "阻止查杀" to colorScheme.error
+        StatsEventKind.FREEZE -> stringResource(R.string.stats_tag_freeze_record) to colorScheme.primary
+        StatsEventKind.THAW -> (e.category?.let { txt(it.label) } ?: stringResource(R.string.stats_tag_thaw_record)) to
+            (e.category?.displayColor() ?: colorScheme.onSurfaceVariantSummary)
+        StatsEventKind.INTERCEPT -> stringResource(R.string.stats_event_intercept) to statsSuccessColor()
+        StatsEventKind.PROTECT -> stringResource(R.string.stats_event_protect) to statsProtectColor()
+        StatsEventKind.KILL_BLOCKED -> stringResource(R.string.stats_event_kill_blocked) to colorScheme.error
     }
     Row(
         modifier = Modifier
@@ -1615,7 +1658,7 @@ private fun RecentEventRow(
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Text(
-                    text = e.label,
+                    text = txt(e.label),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                     color = colorScheme.onSurface,
@@ -1626,7 +1669,7 @@ private fun RecentEventRow(
                 if (e.members.size > 1) SharedUidTag()
                 if (e.isDualApp) {
                     StatusTagMiuix(
-                        label = "双开",
+                        label = stringResource(R.string.stats_tag_dual),
                         contentColor = colorScheme.primary,
                         backgroundColor = colorScheme.primary.copy(alpha = 0.12f),
                         fontSize = 10.sp,
@@ -1647,13 +1690,14 @@ private fun RecentEventRow(
             )
         }
         Spacer(Modifier.width(8.dp))
-        val originText = originLabel(e.origin)
+        val originText = txt(originLabel(e.origin))
+        val ruleText = if (e.kind == StatsEventKind.INTERCEPT && e.rule != null) txt(e.rule.label) else null
         val detail = buildString {
             if (originText != tagText) {
                 append(originText).append(" · ")
             }
             append(tagText)
-            if (e.kind == StatsEventKind.INTERCEPT && e.rule != null) append(" · ").append(e.rule.label)
+            if (ruleText != null) append(" · ").append(ruleText)
         }
         StatusTagMiuix(
             label = detail,
@@ -1671,23 +1715,28 @@ private fun StatsFooter(snap: FreezeStatsSnapshot) {
             .padding(horizontal = 24.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        val mem = if (snap.memoryBytes > 0) " · 占用约 ${(snap.memoryBytes + 1023) / 1024} KB" else ""
+        val mem = if (snap.memoryBytes > 0) {
+            " · " + stringResource(R.string.stats_footer_memory, ((snap.memoryBytes + 1023) / 1024).toString())
+        } else {
+            ""
+        }
         Text(
-            text = "统计自 ${formatDateTime(snap.sinceMillis)} · 更新于 ${formatClock(snap.generatedAtMillis)}$mem",
+            text = stringResource(
+                R.string.stats_footer_since,
+                formatDateTime(snap.sinceMillis),
+                formatClock(snap.generatedAtMillis),
+            ) + mem,
             fontSize = 12.sp,
             color = colorScheme.onSurfaceVariantSummary,
         )
         Text(
-            text = "冻结与唤醒次数取自系统冻解入口，按应用汇总；全量原始记录见下方「系统记录」。" +
-                "冻结时长是多个应用加在一起的时间，可能超过开机时长。" +
-                "共用统计的应用按一个计算，不重复累加成员。" +
-                "想看应用现在是否冻结，请看「进程列表」。",
+            text = stringResource(R.string.stats_footer_note),
             fontSize = 12.sp,
             lineHeight = 17.sp,
             color = colorScheme.onSurfaceVariantSummary,
         )
         snap.sourceNote?.let {
-            Text(text = it, fontSize = 12.sp, color = statsWarningTextColor())
+            Text(text = txt(it), fontSize = 12.sp, color = statsWarningTextColor())
         }
     }
 }
@@ -1710,13 +1759,13 @@ internal fun LoadingStateCard(active: Boolean) {
             }
             Column {
                 Text(
-                    text = if (active) "正在读取墓碑统计…" else "统计将在进入本页时加载",
+                    text = stringResource(if (active) R.string.stats_loading_title else R.string.stats_loading_idle_title),
                     style = MiuixTheme.textStyles.headline1,
                     fontWeight = FontWeight.Medium,
                     color = colorScheme.onSurface,
                 )
                 Text(
-                    text = if (active) "正在向系统读取应用次数和系统记录" else "离开本页后停止刷新，避免后台空转",
+                    text = stringResource(if (active) R.string.stats_loading_summary else R.string.stats_loading_idle_summary),
                     style = MiuixTheme.textStyles.body2,
                     color = colorScheme.onSurfaceVariantSummary,
                 )
@@ -1782,7 +1831,7 @@ internal fun StatsStateCard(
 @Composable
 internal fun SampleBanner(onExit: () -> Unit) {
     WarningCard(
-        message = "当前显示的是示例数据（随机生成，仅用于界面预览）",
+        message = stringResource(R.string.stats_sample_banner),
         level = WarningLevel.Notice,
         modifier = Modifier
             .fillMaxWidth()
@@ -1791,7 +1840,7 @@ internal fun SampleBanner(onExit: () -> Unit) {
         action = {
             Spacer(Modifier.width(8.dp))
             StatusTagMiuix(
-                label = "点按退出",
+                label = stringResource(R.string.stats_sample_exit),
                 backgroundColor = statsWarningTextColor().copy(alpha = 0.16f),
                 contentColor = statsWarningTextColor(),
                 fontSize = 10.sp,
@@ -1812,10 +1861,10 @@ internal fun MethodologyDialog(
     ) {
         val dismissState = LocalDismissState.current
         ProgressiveDialogLayout(
-            title = "这些数字怎么看",
+            title = stringResource(R.string.stats_methodology_title),
             footer = {
                 TextButton(
-                    text = "知道了",
+                    text = stringResource(R.string.stats_got_it),
                     onClick = {
                         onDismiss()
                         dismissState?.invoke()
@@ -1830,31 +1879,31 @@ internal fun MethodologyDialog(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = "• 应用次数：按应用（UID）汇总系统冻结与解冻入口的次数；同一应用短时间内多次冻解会累加，不等于消息条数。",
+                text = stringResource(R.string.stats_methodology_app_counts),
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
                 color = colorScheme.onSurfaceVariantSummary,
             )
             Text(
-                text = "• 系统记录：系统侧冻结与解冻入口的全量次数，含重复与旧版本数据，仅供参考。",
+                text = stringResource(R.string.stats_methodology_system_records),
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
                 color = colorScheme.onSurfaceVariantSummary,
             )
             Text(
-                text = "• 原因与来源：网络活动不等于新消息，前台活动不等于点击。已知模块操作另列；系统记录标签只说明记录来路，不代表已查明谁触发。",
+                text = stringResource(R.string.stats_methodology_reasons),
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
                 color = colorScheme.onSurfaceVariantSummary,
             )
             Text(
-                text = "• 冻结时间：这是系统记账时间，多个应用加在一起，可能超过开机时长。想看应用现在是否冻结，请看「进程列表」，不要只看次数。",
+                text = stringResource(R.string.stats_methodology_frozen_time),
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
                 color = colorScheme.onSurfaceVariantSummary,
             )
             Text(
-                text = "• Doze 待机归因：仅在进入深睡（IDLE/MAINTENANCE）连续满 30 秒且退出后汇总一次，过滤 <100ms 微小波动；充电会话不计入掉电率。",
+                text = stringResource(R.string.stats_methodology_doze),
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
                 color = colorScheme.onSurfaceVariantSummary,
@@ -1923,7 +1972,7 @@ private fun AppStatsDetailSheetMounted(
             ) {
                 Spacer(Modifier.width(44.dp))
                 Text(
-                    text = a.label,
+                    text = txt(a.label),
                     modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                     fontSize = MiuixTheme.textStyles.title4.fontSize,
                     fontWeight = FontWeight.Medium,
@@ -1935,7 +1984,7 @@ private fun AppStatsDetailSheetMounted(
                 SheetHeaderIconButton(
                     progressiveBlur = progressiveBlur,
                     icon = MiuixIcons.Symbol.Close1,
-                    contentDescription = "关闭",
+                    contentDescription = stringResource(R.string.stats_close),
                     onClick = {
                         onDismiss()
                         dismissState?.invoke()
@@ -1970,8 +2019,10 @@ private fun AppStatsDetailSheetMounted(
                     )
                     Column(Modifier.weight(1f)) {
                         Text(
-                            text = if (a.members.size > 1) "共享 UID · ${a.members.size} 个成员" else {
-                                a.packageName.ifBlank { "包名未解析" }
+                            text = if (a.members.size > 1) {
+                                pluralStringResource(R.plurals.stats_shared_uid_members, a.members.size, a.members.size)
+                            } else {
+                                a.packageName.ifBlank { stringResource(R.string.stats_package_unresolved) }
                             },
                             fontSize = 13.sp,
                             color = colorScheme.onSurfaceVariantSummary,
@@ -1990,7 +2041,7 @@ private fun AppStatsDetailSheetMounted(
                             if (a.members.size > 1) SharedUidTag()
                             if (a.isDualApp) {
                                 StatusTagMiuix(
-                                    label = "双开",
+                                    label = stringResource(R.string.stats_tag_dual),
                                     contentColor = colorScheme.primary,
                                     backgroundColor = colorScheme.primary.copy(alpha = 0.12f),
                                     fontSize = 10.sp,
@@ -1998,7 +2049,7 @@ private fun AppStatsDetailSheetMounted(
                                 )
                             } else if (a.isSystem) {
                                 StatusTagMiuix(
-                                    label = "系统",
+                                    label = stringResource(R.string.stats_tag_system),
                                     contentColor = colorScheme.onSurfaceVariantSummary,
                                     backgroundColor = colorScheme.surfaceContainerHigh,
                                     fontSize = 10.sp,
@@ -2012,10 +2063,10 @@ private fun AppStatsDetailSheetMounted(
                 if (a.members.size > 1) {
                     Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("这些应用共用统计，不重复计算", fontSize = 13.sp, color = colorScheme.onSurfaceVariantSummary)
+                            Text(stringResource(R.string.stats_shared_members_note), fontSize = 13.sp, color = colorScheme.onSurfaceVariantSummary)
                             a.members.forEach { member ->
                                 Column {
-                                    Text(member.label, fontSize = 14.sp, color = colorScheme.onSurface)
+                                    Text(txt(member.label), fontSize = 14.sp, color = colorScheme.onSurface)
                                     Text(member.packageName, fontSize = 12.sp, color = colorScheme.onSurfaceVariantSummary)
                                 }
                             }
@@ -2025,16 +2076,19 @@ private fun AppStatsDetailSheetMounted(
 
                 updatedAtMillis?.let {
                     Text(
-                        text = if (refreshFailed) "更新失败，仍显示 ${formatClock(it)} 的数据" else "更新于 ${formatClock(it)}",
+                        text = stringResource(
+                            if (refreshFailed) R.string.stats_detail_refresh_failed else R.string.stats_detail_updated,
+                            formatClock(it),
+                        ),
                         fontSize = 12.sp,
                         color = if (refreshFailed) statsWarningTextColor() else colorScheme.onSurfaceVariantSummary,
                     )
                 }
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MiniMetric("应用冻结", a.freezeCount, Modifier.weight(1f), containerColor = colorScheme.surfaceContainer)
-                    MiniMetric("应用唤醒", a.backgroundWakeCount, Modifier.weight(1f), containerColor = colorScheme.surfaceContainer)
-                    MiniMetric("拦截", a.interceptCount, Modifier.weight(1f), containerColor = colorScheme.surfaceContainer)
+                    MiniMetric(stringResource(R.string.stats_metric_app_freezes), a.freezeCount, Modifier.weight(1f), containerColor = colorScheme.surfaceContainer)
+                    MiniMetric(stringResource(R.string.stats_metric_app_wakes), a.backgroundWakeCount, Modifier.weight(1f), containerColor = colorScheme.surfaceContainer)
+                    MiniMetric(stringResource(R.string.stats_metric_intercepts), a.interceptCount, Modifier.weight(1f), containerColor = colorScheme.surfaceContainer)
                 }
 
                 Card(
@@ -2042,13 +2096,17 @@ private fun AppStatsDetailSheetMounted(
                     insideMargin = PaddingValues(16.dp),
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("系统记录", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = colorScheme.onSurface)
+                        Text(stringResource(R.string.stats_system_records), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = colorScheme.onSurface)
                         Text(
-                            "冻结 ${formatCount(a.freezeCount)} 次 · 解冻 ${formatCount(a.wakeByCategory.values.sum())} 次",
+                            stringResource(
+                                R.string.stats_freeze_thaw_counts,
+                                formatCount(a.freezeCount),
+                                formatCount(a.wakeByCategory.values.sum()),
+                            ),
                             fontSize = 13.sp,
                             color = colorScheme.onSurfaceVariantSummary,
                         )
-                        Text("解冻次数含前台活动与临时冻结恢复（切换其他应用时系统短暂冻结后的自动恢复）；应用唤醒仅统计后台唤醒。", fontSize = 12.sp, color = colorScheme.onSurfaceVariantSummary)
+                        Text(stringResource(R.string.stats_detail_thaw_note), fontSize = 12.sp, color = colorScheme.onSurfaceVariantSummary)
                     }
                 }
 
@@ -2058,7 +2116,7 @@ private fun AppStatsDetailSheetMounted(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(Modifier.fillMaxWidth()) {
-                            Text("系统记账冻结时长", fontSize = 14.sp, color = colorScheme.onSurface, modifier = Modifier.weight(1f))
+                            Text(stringResource(R.string.stats_detail_frozen_duration), fontSize = 14.sp, color = colorScheme.onSurface, modifier = Modifier.weight(1f))
                             Text(
                                 text = formatDuration(a.frozenMillis),
                                 fontSize = 14.sp,
@@ -2069,20 +2127,35 @@ private fun AppStatsDetailSheetMounted(
                         if (a.observedMillis > 0) {
                             ProgressLine(fraction = a.frozenRatio, color = colorScheme.primary)
                             Text(
-                                text = "记账冻结占比 ${"%.0f".format(Locale.ROOT, a.frozenRatio * 100)}% · 前台活动记录 ${formatCount(a.userOpenCount)} 次",
+                                text = stringResource(
+                                    R.string.stats_frozen_ratio,
+                                    "%.0f".format(Locale.ROOT, a.frozenRatio * 100),
+                                ) + " · " + pluralStringResource(
+                                    R.plurals.stats_foreground_records,
+                                    a.userOpenCount,
+                                    formatCount(a.userOpenCount),
+                                ),
                                 fontSize = 12.sp,
                                 color = colorScheme.onSurfaceVariantSummary,
                             )
                         } else if (a.userOpenCount > 0) {
                             Text(
-                                text = "前台活动记录 ${formatCount(a.userOpenCount)} 次，不代表点击次数",
+                                text = pluralStringResource(
+                                    R.plurals.stats_foreground_records_note,
+                                    a.userOpenCount,
+                                    formatCount(a.userOpenCount),
+                                ),
                                 fontSize = 12.sp,
                                 color = colorScheme.onSurfaceVariantSummary,
                             )
                         }
                         if (a.protectedCount > 0 || a.killBlockedCount > 0) {
                             Text(
-                                text = "保护免冻 ${formatCount(a.protectedCount)} 次 · 阻止查杀 ${formatCount(a.killBlockedCount)} 次",
+                                text = stringResource(
+                                    R.string.stats_detail_protect_kill,
+                                    formatCount(a.protectedCount),
+                                    formatCount(a.killBlockedCount),
+                                ),
                                 fontSize = 12.sp,
                                 color = colorScheme.onSurfaceVariantSummary,
                             )
@@ -2095,7 +2168,7 @@ private fun AppStatsDetailSheetMounted(
                     insideMargin = PaddingValues(16.dp),
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("系统解冻记录 · 原因", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = colorScheme.onSurface)
+                        Text(stringResource(R.string.stats_thaw_records_by_reason), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = colorScheme.onSurface)
                         WakeReasonSection(a.wakeByCategory)
                     }
                 }
@@ -2109,13 +2182,13 @@ private fun AppStatsDetailSheetMounted(
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             rules.forEach { (r, n) ->
                                 Row(Modifier.fillMaxWidth()) {
-                                    Text("拦截 · ${r.label}", fontSize = 13.sp, color = colorScheme.onSurface, modifier = Modifier.weight(1f))
+                                    Text(stringResource(R.string.stats_detail_intercept_rule, txt(r.label)), fontSize = 13.sp, color = colorScheme.onSurface, modifier = Modifier.weight(1f))
                                     Text(formatCount(n), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = colorScheme.onSurface)
                                 }
                             }
                             if (a.topRawReasons.isNotEmpty()) {
                                 Text(
-                                    text = "系统记录最多的原因",
+                                    text = stringResource(R.string.stats_detail_top_reasons),
                                     fontSize = 12.sp,
                                     color = colorScheme.onSurfaceVariantSummary,
                                     modifier = Modifier.padding(top = if (rules.isNotEmpty()) 6.dp else 0.dp),
@@ -2157,9 +2230,9 @@ private fun AppStatsDetailSheetMounted(
             ) {
                 Text(
                     text = when {
-                        a.members.size > 1 -> "多个应用共用统计，请分别设置策略"
-                        canOpenProfile -> "前往应用策略"
-                        else -> "暂无应用包名 (UID ${a.uid})"
+                        a.members.size > 1 -> stringResource(R.string.stats_detail_shared_profile)
+                        canOpenProfile -> stringResource(R.string.stats_detail_open_profile)
+                        else -> stringResource(R.string.stats_detail_no_package, a.uid)
                     },
                     style = MiuixTheme.textStyles.button,
                     fontWeight = FontWeight.SemiBold,
@@ -2305,91 +2378,152 @@ private fun StackedBarChart(
     }
 }
 
-private fun formatRawThawReason(reason: String): String {
-    if (reason.isBlank() || '（' in reason || '(' in reason) return reason
+/** 原始解冻理由 → 中文/本地化释义的资源 id；认不出的理由返回 null，原样显示。 */
+@StringRes
+private fun rawThawReasonLabelRes(reason: String): Int? {
+    if (reason.isBlank() || '（' in reason || '(' in reason) return null
     val name = io.github.univers629.millet.core.FreezeReasonClassifier.normalizeReason(reason)
-    val label = when {
-        name == "packet" -> "网络数据"
-        name.startsWith("check binder") -> "Binder检查"
-        name.startsWith("sync binder") -> "同步Binder"
-        name == "fg important" -> "前台关联Binder"
-        name == "same uid" -> "同UID通信"
-        name == "bf" -> "Binder缓冲满"
-        name == "net change" -> "网络变化"
-        name == "network connect" -> "网络连接"
-        name == "signal iso" -> "隔离信号"
-        name == "signal" || name.startsWith("signal other") -> "其他信号"
-        name == "broadcast" || name == "broadcast cl" || name == "bc action" -> "广播"
-        name == "mipush" -> "小米推送"
-        name == "notifi" -> "通知"
-        name == "pendingnotify" || name == "pending notify" -> "待处理通知"
-        name == "activity front" || name.contains("tofront") -> "活动前台"
-        name.startsWith("activity start") -> "活动启动"
-        name == "activity resume" -> "活动恢复"
-        name == "fg activity" -> "前台活动"
-        name == "multitask" -> "多任务切换"
-        name == "freeformmode" || name == "freeform mode" -> "自由窗口"
-        name == "smallw" || name == "small win" -> "小窗恢复"
-        name == "focus" -> "窗口焦点"
-        name == "process start" -> "进程启动"
-        name == "display on" -> "副屏亮屏"
-        name == "virtualdisplay" || name == "virtual display" -> "虚拟屏幕"
-        name == "carwith cast" -> "车联投屏"
-        name == "app function" -> "应用功能调用"
-        name == "ui bar" -> "界面栏"
-        name == "launch mode" -> "切应用临时冻结恢复"
-        name == "cmd thuid" -> "UID解冻命令"
-        name == "cmd thpid" -> "PID解冻命令"
-        name == "shell thaw all" -> "全量解冻命令"
-        name.contains("mediabutton") || name.contains("media button") -> "媒体按键"
-        name.startsWith("receiver") -> "广播接收器"
-        name == "alarm" -> "定时任务"
-        name == "excute service" || name == "execute service" -> "服务执行"
-        name == "startservice" || name == "start service" -> "服务启动"
-        name == "bind service" -> "绑定服务"
-        name == "provider" -> "内容提供器"
-        name == "audiofocus" || name == "audio focus" -> "音频焦点"
-        name == "bluetooth" -> "蓝牙"
-        name == "keycode" -> "按键代码"
-        name == "adj" -> "进程优先级"
-        name == "backing" -> "后台回退"
-        name == "bandwidth" -> "带宽唤醒"
-        name == "screen on" -> "亮屏唤醒"
-        name == "fromsystem" || name == "from system" -> "系统来源"
-        else -> return reason
+    return when {
+        name == "packet" -> R.string.stats_raw_reason_packet
+        name.startsWith("check binder") -> R.string.stats_raw_reason_check_binder
+        name.startsWith("sync binder") -> R.string.stats_raw_reason_sync_binder
+        name == "fg important" -> R.string.stats_raw_reason_fg_important
+        name == "same uid" -> R.string.stats_raw_reason_same_uid
+        name == "bf" -> R.string.stats_raw_reason_binder_full
+        name == "net change" -> R.string.stats_raw_reason_net_change
+        name == "network connect" -> R.string.stats_raw_reason_network_connect
+        name == "signal iso" -> R.string.stats_raw_reason_signal_iso
+        name == "signal" || name.startsWith("signal other") -> R.string.stats_raw_reason_signal_other
+        name == "broadcast" || name == "broadcast cl" || name == "bc action" -> R.string.stats_raw_reason_broadcast
+        name == "mipush" -> R.string.stats_raw_reason_mipush
+        name == "notifi" -> R.string.stats_raw_reason_notification
+        name == "pendingnotify" || name == "pending notify" -> R.string.stats_raw_reason_pending_notify
+        name == "activity front" || name.contains("tofront") -> R.string.stats_raw_reason_activity_front
+        name.startsWith("activity start") -> R.string.stats_raw_reason_activity_start
+        name == "activity resume" -> R.string.stats_raw_reason_activity_resume
+        name == "fg activity" -> R.string.stats_raw_reason_fg_activity
+        name == "multitask" -> R.string.stats_raw_reason_multitask
+        name == "freeformmode" || name == "freeform mode" -> R.string.stats_raw_reason_freeform
+        name == "smallw" || name == "small win" -> R.string.stats_raw_reason_small_window
+        name == "focus" -> R.string.stats_raw_reason_focus
+        name == "process start" -> R.string.stats_raw_reason_process_start
+        name == "display on" -> R.string.stats_raw_reason_display_on
+        name == "virtualdisplay" || name == "virtual display" -> R.string.stats_raw_reason_virtual_display
+        name == "carwith cast" -> R.string.stats_raw_reason_carwith_cast
+        name == "app function" -> R.string.stats_raw_reason_app_function
+        name == "ui bar" -> R.string.stats_raw_reason_ui_bar
+        name == "launch mode" -> R.string.stats_raw_reason_launch_mode
+        name == "cmd thuid" -> R.string.stats_raw_reason_cmd_thuid
+        name == "cmd thpid" -> R.string.stats_raw_reason_cmd_thpid
+        name == "shell thaw all" -> R.string.stats_raw_reason_shell_thaw_all
+        name.contains("mediabutton") || name.contains("media button") -> R.string.stats_raw_reason_media_button
+        name.startsWith("receiver") -> R.string.stats_raw_reason_receiver
+        name == "alarm" -> R.string.stats_raw_reason_alarm
+        name == "excute service" || name == "execute service" -> R.string.stats_raw_reason_execute_service
+        name == "startservice" || name == "start service" -> R.string.stats_raw_reason_start_service
+        name == "bind service" -> R.string.stats_raw_reason_bind_service
+        name == "provider" -> R.string.stats_raw_reason_provider
+        name == "audiofocus" || name == "audio focus" -> R.string.stats_raw_reason_audio_focus
+        name == "bluetooth" -> R.string.stats_raw_reason_bluetooth
+        name == "keycode" -> R.string.stats_raw_reason_keycode
+        name == "adj" -> R.string.stats_raw_reason_adj
+        name == "backing" -> R.string.stats_raw_reason_backing
+        name == "bandwidth" -> R.string.stats_raw_reason_bandwidth
+        name == "screen on" -> R.string.stats_raw_reason_screen_on
+        name == "fromsystem" || name == "from system" -> R.string.stats_raw_reason_from_system
+        else -> null
     }
-    return "$reason（$label）"
 }
 
-private fun formatCount(n: Int): String = when {
-    n >= 100_000 -> "%.1f万".format(Locale.ROOT, n / 10_000f)
-    n >= 10_000 -> "%.2f万".format(Locale.ROOT, n / 10_000f)
-    else -> "%,d".format(Locale.ROOT, n)
+@Composable
+@ReadOnlyComposable
+private fun formatRawThawReason(reason: String): String {
+    val labelRes = rawThawReasonLabelRes(reason) ?: return reason
+    return stringResource(R.string.stats_raw_reason_with_label, reason, stringResource(labelRes))
 }
 
-private fun formatDurationParts(ms: Long): Pair<String, String> {
-    if (ms <= 0L) return "0" to "分钟"
+/** 统计页数字格式化所用的资源；读 [LocalConfiguration] 让语言切换时重组。 */
+@Composable
+@ReadOnlyComposable
+private fun statsResources(): Resources {
+    LocalConfiguration.current
+    return LocalContext.current.resources
+}
+
+private fun statsLocale(res: Resources): Locale =
+    res.configuration.locales.takeIf { !it.isEmpty }?.get(0) ?: Locale.getDefault()
+
+/**
+ * 计数格式化：中文按「万」进位（12.3万），其它语言按 K / M 进位（12.3K）。
+ * 「万」只在中文语言下出现，属于数字记法而非可翻译文案。
+ */
+private fun formatCount(res: Resources, n: Int): String {
+    val locale = statsLocale(res)
+    return if (locale.language == "zh") {
+        when {
+            n >= 100_000 -> "%.1f万".format(Locale.ROOT, n / 10_000f)
+            n >= 10_000 -> "%.2f万".format(Locale.ROOT, n / 10_000f)
+            else -> "%,d".format(Locale.ROOT, n)
+        }
+    } else {
+        when {
+            n >= 1_000_000 -> "%.1fM".format(locale, n / 1_000_000f)
+            n >= 10_000 -> "%.1fK".format(locale, n / 1_000f)
+            else -> "%,d".format(locale, n)
+        }
+    }
+}
+
+@Composable
+@ReadOnlyComposable
+private fun formatCount(n: Int): String = formatCount(statsResources(), n)
+
+private fun formatDuration(res: Resources, ms: Long): String {
+    val locale = statsLocale(res)
+    if (ms <= 0L) return res.getString(R.string.stats_duration_minutes, "0")
     val h = ms / 3_600_000f
     return when {
-        h >= 100f -> "%.0f".format(Locale.ROOT, h) to "小时"
-        h >= 1f -> "%.1f".format(Locale.ROOT, h) to "小时"
-        ms >= 60_000L -> "%.0f".format(Locale.ROOT, ms / 60_000f) to "分钟"
-        else -> "${(ms / 1000L).coerceAtLeast(1)}" to "秒"
+        h >= 100f -> res.getString(R.string.stats_duration_hours, "%.0f".format(locale, h))
+        h >= 1f -> res.getString(R.string.stats_duration_hours, "%.1f".format(locale, h))
+        ms >= 60_000L -> res.getString(R.string.stats_duration_minutes, "%.0f".format(locale, ms / 60_000f))
+        else -> res.getString(R.string.stats_duration_seconds, "${(ms / 1000L).coerceAtLeast(1)}")
     }
 }
 
-private fun formatDuration(ms: Long): String {
-    val (n, u) = formatDurationParts(ms)
-    return "$n $u"
-}
+@Composable
+@ReadOnlyComposable
+private fun formatDuration(ms: Long): String = formatDuration(statsResources(), ms)
 
+@Composable
+@ReadOnlyComposable
 private fun formatInterval(ms: Long): String {
+    val res = statsResources()
     val min = ms / 60_000L
     return when {
-        min >= 60 -> "%.1f 小时".format(Locale.ROOT, ms / 3_600_000f)
-        min >= 1 -> "$min 分钟"
-        else -> "${(ms / 1000L).coerceAtLeast(1)} 秒"
+        min >= 60 -> res.getString(R.string.stats_duration_hours, "%.1f".format(statsLocale(res), ms / 3_600_000f))
+        min >= 1 -> res.getString(R.string.stats_duration_minutes, "$min")
+        else -> res.getString(R.string.stats_duration_seconds, "${(ms / 1000L).coerceAtLeast(1)}")
     }
+}
+
+/**
+ * 「近 7 天」日柱标签：新版后端下发 Tx 编码的星期，旧版（重启前仍在跑的旧 dex）下发中文
+ * 「周一」…「周日」，这里把旧串映射成当前语言的星期缩写。
+ */
+@Composable
+@ReadOnlyComposable
+private fun bucketLabel(label: String): String {
+    val legacyRes = when (label) {
+        "周一" -> R.string.stats_weekday_mon
+        "周二" -> R.string.stats_weekday_tue
+        "周三" -> R.string.stats_weekday_wed
+        "周四" -> R.string.stats_weekday_thu
+        "周五" -> R.string.stats_weekday_fri
+        "周六" -> R.string.stats_weekday_sat
+        "周日" -> R.string.stats_weekday_sun
+        else -> null
+    }
+    return if (legacyRes != null) stringResource(legacyRes) else txt(label)
 }
 
 internal fun formatClock(ms: Long): String = SimpleDateFormat("HH:mm", Locale.CHINA).format(Date(ms))

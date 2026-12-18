@@ -1,4 +1,7 @@
 package io.github.univers629.millet.ui.component
+import io.github.univers629.millet.ui.util.txt
+import io.github.univers629.millet.R
+import androidx.compose.ui.res.stringResource
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -123,15 +126,15 @@ private fun AppUpdateDialogMounted(
     }
 
     val primaryLabel = when {
-        release.apkAsset == null -> "前往发布页"
+        release.apkAsset == null -> stringResource(R.string.shell_update_open_release_page)
         downloading != null -> {
             val pct = downloading.fraction?.let { (it * 100f).roundToInt() }
-            if (pct != null) "下载中 $pct%" else "下载中…"
+            if (pct != null) stringResource(R.string.shell_update_downloading_percent, pct) else stringResource(R.string.shell_update_downloading)
         }
 
-        downloadState is AppUpdateDownloadState.Ready -> "立即安装"
-        failed != null -> "重试下载"
-        else -> "下载并安装"
+        downloadState is AppUpdateDownloadState.Ready -> stringResource(R.string.shell_update_install_now)
+        failed != null -> stringResource(R.string.shell_update_retry_download)
+        else -> stringResource(R.string.shell_update_download_install)
     }
 
     val configuration = LocalConfiguration.current
@@ -166,7 +169,7 @@ private fun AppUpdateDialogMounted(
     GlassBottomSheet(
         backdrop = backdrop,
         show = show,
-        title = "发现新版本",
+        title = stringResource(R.string.shell_update_new_version_title),
         insideMargin = DpSize(20.dp, 8.dp),
         progressiveBlur = progressiveBlur,
         scrollOffset = { scrollState.value.toFloat() },
@@ -175,7 +178,7 @@ private fun AppUpdateDialogMounted(
             SheetHeaderIconButton(
                 progressiveBlur = progressiveBlur,
                 icon = MiuixIcons.Symbol.Close1,
-                contentDescription = "关闭",
+                contentDescription = stringResource(R.string.shell_close),
                 onClick = {
                     onDismiss()
                     dismissState?.invoke()
@@ -294,7 +297,7 @@ private fun AppUpdateDialogMounted(
                         ) {
                             Text(
                                 text = formattedNotes.ifEmpty {
-                                    "点击下方按钮更新，或前往 GitHub 发布页查看完整变更说明。"
+                                    stringResource(R.string.shell_update_notes_empty)
                                 },
                                 fontSize = 13.sp,
                                 lineHeight = 19.sp,
@@ -314,9 +317,9 @@ private fun AppUpdateDialogMounted(
                     val readText = AppUpdateVersionParser.formatFileSize(downloading.bytesRead).ifEmpty { "0 KB" }
                     val totalText = AppUpdateVersionParser.formatFileSize(downloading.totalBytes)
                     val progressDetail = if (totalText.isNotEmpty()) {
-                        "已下载 $readText / $totalText"
+                        stringResource(R.string.shell_update_downloaded_of, readText, totalText)
                     } else {
-                        "已下载 $readText"
+                        stringResource(R.string.shell_update_downloaded, readText)
                     }
                     Text(
                         text = progressDetail,
@@ -326,7 +329,7 @@ private fun AppUpdateDialogMounted(
                 } else if (failed != null) {
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = failed.message,
+                        text = txt(failed.message),
                         fontSize = 12.sp,
                         color = colorScheme.error,
                     )
@@ -369,7 +372,7 @@ private fun UpdateDialogFooter(
         modifier = Modifier.fillMaxWidth(),
     ) {
         TextButton(
-            text = if (isDownloading) "取消" else "稍后再说",
+            text = if (isDownloading) stringResource(R.string.shell_cancel) else stringResource(R.string.shell_update_later),
             onClick = {
                 if (isDownloading) onCancelDownload() else onDismiss()
             },
@@ -394,7 +397,7 @@ private fun UpdateDialogFooter(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "忽略此版本",
+                text = stringResource(R.string.shell_update_ignore_version),
                 fontSize = 12.5.sp,
                 color = colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier
@@ -403,7 +406,7 @@ private fun UpdateDialogFooter(
                     .padding(horizontal = 4.dp, vertical = 4.dp),
             )
             Text(
-                text = "前往发布页",
+                text = stringResource(R.string.shell_update_open_release_page),
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.Medium,
                 color = colorScheme.primary,

@@ -64,20 +64,27 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.univers629.millet.BuildConfig
+import io.github.univers629.millet.R
 import io.github.univers629.millet.core.ConflictReport
 import io.github.univers629.millet.core.RomCapabilities
 import io.github.univers629.millet.core.RootHelper
+import io.github.univers629.millet.core.Tx
+import io.github.univers629.millet.core.TxInline
 import io.github.univers629.millet.core.VersionGate
 import io.github.univers629.millet.core.XposedPrefsBridge
 import io.github.univers629.millet.ipc.PowerKeeperBinderClient
 import io.github.univers629.millet.ui.theme.isInDarkTheme
+import io.github.univers629.millet.ui.util.TxResolver
+import androidx.compose.runtime.ReadOnlyComposable
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -123,6 +130,25 @@ internal const val PROBE_WAIT_TIMEOUT_MS = 1_500L
 internal const val STREAM_REVEAL_INTERVAL_MS = 65L
 
 /**
+ * 解析检测页文案：整串 [Tx] 编码按当前语言解析；含 [TxInline] 内联片段的富文本逐段替换；
+ * 普通字符串原样返回。
+ */
+internal fun resolveRichText(context: Context, s: String?): String {
+    if (s == null) return ""
+    if (Tx.isEncoded(s)) return TxResolver.resolve(context, s)
+    if (s.indexOf(TxInline.OPEN) < 0) return s
+    return TxInline.TOKEN_REGEX.replace(s) { match -> TxResolver.resolve(context, match.groupValues[1]) }
+}
+
+/** Compose 版 [resolveRichText]，随语言配置变化重组。 */
+@Composable
+@ReadOnlyComposable
+private fun richTxt(s: String?): String {
+    LocalConfiguration.current
+    return resolveRichText(LocalContext.current, s)
+}
+
+/**
  * 顶部设备与宿主环境指纹的结构化展示模型，同时支持导出为纯文本行供复制报告使用。
  */
 @Immutable
@@ -136,7 +162,7 @@ private data class EnvFingerprintInfo(
 ) {
     fun toPlainLines(): List<String> = listOf(
         "XMillet $appVersion | $deviceModel | $romIncremental",
-        "$romDescription | PK $powerKeeperVersion",
+        "${TxInline.wrap(romDescription)} | PK $powerKeeperVersion",
         "Kernel: $kernelVersion",
     )
 }
@@ -307,6 +333,7 @@ private fun HookCheckSheetMounted(
     isExternalProbing: Boolean = false,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val configuration = LocalConfiguration.current
     val screenHeight = configuration.screenHeightDp.dp
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -488,7 +515,7 @@ private fun HookCheckSheetMounted(
     GlassBottomSheet(
         backdrop = backdrop,
         show = show,
-        title = "运行环境与服务检测",
+        title = stringResource(R.string.hookcheck_sheet_title),
         insideMargin = DpSize(16.dp, 8.dp),
         // 使用 miuix 0.9.5-rc03 默认栈式头栏（progressiveBlur = false）配合 headerBottomContent 固定双卡，
         // 完整保留液态玻璃面板材质与 SheetMotion.Glass 弹出动效，同时避免滚动条目穿透标题栏与双卡间隙，
@@ -498,7 +525,7 @@ private fun HookCheckSheetMounted(
             SheetHeaderIconButton(
                 progressiveBlur = false,
                 icon = MiuixIcons.Symbol.Copy,
-                contentDescription = "复制检测结果",
+                contentDescription = stringResource(R.string.hookcheck_copy_results),
                 onClick = {
                     val reportDiagnostics = snapshot?.diagnostics ?: generateHookDiagnostics(
                         runtimeStatus = runtimeStatus,
@@ -514,10 +541,13 @@ private fun HookCheckSheetMounted(
                         envLines = envFingerprint.toPlainLines(),
                         diagnostics = reportDiagnostics,
                         rawCoverageWire = runtimeStatus.hookCoverage.encode(),
+                        resolve = { resolveRichText(context, it) },
                     )
                     val clipboard = context.getSystemService(ClipboardManager::class.java)
-                    clipboard?.setPrimaryClip(ClipData.newPlainText("XMillet 诊断报告", report))
-                    Toast.makeText(context, "已复制完整诊断报告", Toast.LENGTH_SHORT).show()
+                    clipboard?.setPrimaryClip(
+                        ClipData.newPlainText(resources.getString(R.string.hookcheck_clip_label), report)
+                    )
+                    Toast.makeText(context, resources.getString(R.string.hookcheck_toast_copied), Toast.LENGTH_SHORT).show()
                 },
             )
         },
@@ -525,7 +555,7 @@ private fun HookCheckSheetMounted(
             SheetHeaderIconButton(
                 progressiveBlur = false,
                 icon = MiuixIcons.Symbol.Close1,
-                contentDescription = "关闭",
+                contentDescription = stringResource(R.string.hookcheck_close),
                 onClick = {
                     onDismiss()
                     dismissState?.invoke()
@@ -582,9 +612,9 @@ private fun HookCheckSheetMounted(
             val showHotReloadAction = onHotReloadStale != null &&
                 frameworkState.canManualHotReload
             val hotReloadButtonLabel = if (frameworkState.staleTargets.isNotEmpty()) {
-                "热重载 (${frameworkState.staleTargets.size})"
+                stringResource(R.string.hookcheck_button_hot_reload_count, frameworkState.staleTargets.size)
             } else {
-                "热重载"
+                stringResource(R.string.hookcheck_button_hot_reload)
             }
             if (showRequestScopeAction || showHotReloadAction) {
                 Spacer(Modifier.height(10.dp))
@@ -595,7 +625,7 @@ private fun HookCheckSheetMounted(
                 ) {
                     if (showRequestScopeAction) {
                         TextButton(
-                            text = "授权作用域",
+                            text = stringResource(R.string.hookcheck_button_grant_scope),
                             onClick = onRequestScope,
                             modifier = Modifier.weight(1f),
                         )
@@ -619,14 +649,18 @@ private fun HookCheckSheetMounted(
             ) {
                 if (running) {
                     TextButton(
-                        text = if (buffering) "正在准备检测…" else "正在检测…",
+                        text = if (buffering) {
+                            stringResource(R.string.hookcheck_button_preparing)
+                        } else {
+                            stringResource(R.string.hookcheck_button_checking)
+                        },
                         onClick = {},
                         enabled = false,
                         modifier = Modifier.weight(1f),
                     )
                 } else {
                     TextButton(
-                        text = "重新检测",
+                        text = stringResource(R.string.hookcheck_button_recheck),
                         onClick = {
                             runToken++
                             onRefresh()
@@ -637,7 +671,7 @@ private fun HookCheckSheetMounted(
                     Spacer(Modifier.width(12.dp))
 
                     TextButton(
-                        text = "完成",
+                        text = stringResource(R.string.hookcheck_button_done),
                         onClick = {
                             onDismiss()
                             dismissState?.invoke()
@@ -715,14 +749,18 @@ private fun HookCheckStreamHeader(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "正在检测系统环境",
+                            text = stringResource(R.string.hookcheck_header_checking),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = colorScheme.onSurface,
                             maxLines = 1,
                         )
                         Text(
-                            text = if (buffering || streamTotal <= 0) "准备中" else "$checkedCount / $streamTotal",
+                            text = if (buffering || streamTotal <= 0) {
+                                stringResource(R.string.hookcheck_header_preparing)
+                            } else {
+                                "$checkedCount / $streamTotal"
+                            },
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colorScheme.primary,
@@ -736,9 +774,9 @@ private fun HookCheckStreamHeader(
                     )
                     Text(
                         text = if (buffering) {
-                            "正在后台采集运行环境与 Hook 覆盖账本…"
+                            stringResource(R.string.hookcheck_header_collecting)
                         } else {
-                            "正在按序核对框架作用域、宿主能力与 Hook 覆盖明细…"
+                            stringResource(R.string.hookcheck_header_verifying)
                         },
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
@@ -756,12 +794,16 @@ private fun HookCheckStreamHeader(
  */
 @Composable
 private fun EnvFingerprintCard(info: EnvFingerprintInfo) {
-    val rows = remember(info) {
+    val appLabel = stringResource(R.string.hookcheck_env_app)
+    val deviceLabel = stringResource(R.string.hookcheck_env_device)
+    val systemLabel = stringResource(R.string.hookcheck_env_system)
+    val kernelLabel = stringResource(R.string.hookcheck_env_kernel)
+    val rows = remember(info, appLabel, deviceLabel, systemLabel, kernelLabel) {
         listOf(
-            ConsoleDetailRow("应用", "XMillet ${info.appVersion} · PK ${info.powerKeeperVersion}"),
-            ConsoleDetailRow("设备", "${info.deviceModel} · ${info.romIncremental}"),
-            ConsoleDetailRow("系统", info.romDescription),
-            ConsoleDetailRow("内核", info.kernelVersion),
+            ConsoleDetailRow(appLabel, "XMillet ${info.appVersion} · PK ${info.powerKeeperVersion}"),
+            ConsoleDetailRow(deviceLabel, "${info.deviceModel} · ${info.romIncremental}"),
+            ConsoleDetailRow(systemLabel, info.romDescription),
+            ConsoleDetailRow(kernelLabel, info.kernelVersion),
         )
     }
     SelectionContainer {
@@ -899,9 +941,9 @@ private fun HookCheckStreamContainer(
             ) {
                 Text(
                     text = when {
-                        buffering -> "正在采集诊断数据，稍候展示检测项…"
-                        running -> "正在等待首项检测结果…"
-                        else -> "点击「重新检测」开始"
+                        buffering -> stringResource(R.string.hookcheck_empty_collecting)
+                        running -> stringResource(R.string.hookcheck_empty_waiting)
+                        else -> stringResource(R.string.hookcheck_empty_idle)
                     },
                     fontSize = 12.5.sp,
                     lineHeight = 18.sp,
@@ -972,7 +1014,7 @@ private fun HookCheckStreamItemCard(
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                text = item.title,
+                text = richTxt(item.title),
                 fontSize = 13.5.sp,
                 lineHeight = 19.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -991,7 +1033,7 @@ private fun HookCheckStreamItemCard(
 
         // 结论摘要：与标题左缘严格对齐
         Text(
-            text = item.summary,
+            text = richTxt(item.summary),
             fontSize = 12.sp,
             lineHeight = 17.sp,
             fontWeight = FontWeight.Medium,
@@ -1038,7 +1080,7 @@ private fun HookCheckStreamItemCard(
                 verticalAlignment = Alignment.Top,
             ) {
                 Text(
-                    text = "建议",
+                    text = stringResource(R.string.hookcheck_suggestion_label),
                     fontSize = 10.5.sp,
                     lineHeight = 16.5.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -1046,7 +1088,7 @@ private fun HookCheckStreamItemCard(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = hint,
+                    text = richTxt(hint),
                     fontSize = 11.5.sp,
                     lineHeight = 16.5.sp,
                     color = summaryTint,
@@ -1062,7 +1104,8 @@ private fun DetailKeyValueRow(
     row: ConsoleDetailRow,
     alertColor: Color,
 ) {
-    val labelText = if (row.isSubRow) "· ${row.label}" else row.label
+    val resolvedLabel = richTxt(row.label)
+    val labelText = if (row.isSubRow) "· $resolvedLabel" else resolvedLabel
     val labelColor = when {
         row.isAlert -> alertColor
         row.isSubRow -> colorScheme.onSurfaceVariantSummary.copy(alpha = 0.8f)
@@ -1093,7 +1136,7 @@ private fun DetailKeyValueRow(
         }
         Spacer(Modifier.width(6.dp))
         Text(
-            text = row.value,
+            text = richTxt(row.value),
             fontSize = 11.sp,
             lineHeight = 16.sp,
             fontWeight = if (row.isAlert) FontWeight.Medium else FontWeight.Normal,
@@ -1109,13 +1152,14 @@ private fun DetailKeyValueRow(
  * 保留全部技术点位、能力位与缺口信息，同时优化逗号与键值分隔符的断行可读性。
  */
 internal fun parseConsoleDetailRows(details: List<String>): List<ConsoleDetailRow> {
+    val tk = HookCheckTokens
     val rows = ArrayList<ConsoleDetailRow>()
     for (rawLine in details) {
         val line = rawLine.trim()
         if (line.isEmpty()) continue
 
         // 1. 两侧 Hook 安装点覆盖：系统侧 / 电量侧
-        if (line.startsWith("系统侧:") || line.startsWith("电量侧:")) {
+        if (line.startsWith("${tk.SYS_SIDE}:") || line.startsWith("${tk.PK_SIDE}:")) {
             val segments = splitPipeSegments(line)
             val head = segments.first()
             val colonIdx = head.indexOf(':')
@@ -1124,7 +1168,7 @@ internal fun parseConsoleDetailRows(details: List<String>): List<ConsoleDetailRo
             rows += ConsoleDetailRow(
                 label = sideLabel,
                 value = sideValue,
-                isAlert = sideValue == "未上报",
+                isAlert = sideValue == tk.NOT_REPORTED,
             )
             for (seg in segments.drop(1)) {
                 val eqIdx = seg.indexOf('=')
@@ -1134,22 +1178,22 @@ internal fun parseConsoleDetailRows(details: List<String>): List<ConsoleDetailRo
                     rows += ConsoleDetailRow(
                         label = key,
                         value = value,
-                        isAlert = key == "失败",
+                        isAlert = key == tk.FAILED,
                         isSubRow = true,
                     )
                 } else {
-                    rows += ConsoleDetailRow(label = "说明", value = seg, isSubRow = true)
+                    rows += ConsoleDetailRow(label = tk.NOTE, value = seg, isSubRow = true)
                 }
             }
             continue
         }
 
         // 2. 缺口告警行（可能附带失败点位与宿主缺失点位）
-        if (line.startsWith("缺口:")) {
+        if (line.startsWith("${tk.GAP}:")) {
             val segments = splitPipeSegments(line)
             val head = segments.first()
             rows += ConsoleDetailRow(
-                label = "缺口",
+                label = tk.GAP,
                 value = head.substringAfter(':').trim(),
                 isAlert = true,
             )
@@ -1158,7 +1202,7 @@ internal fun parseConsoleDetailRows(details: List<String>): List<ConsoleDetailRo
                 if (eqIdx > 0) {
                     val key = seg.substring(0, eqIdx).trim()
                     val rawVal = seg.substring(eqIdx + 1)
-                    val formatted = if (key == "失败") {
+                    val formatted = if (key == tk.FAILED) {
                         formatMultiLineList(rawVal)
                     } else {
                         formatCommaList(rawVal)
@@ -1170,16 +1214,16 @@ internal fun parseConsoleDetailRows(details: List<String>): List<ConsoleDetailRo
                         isSubRow = true,
                     )
                 } else {
-                    rows += ConsoleDetailRow(label = "明细", value = seg, isAlert = true, isSubRow = true)
+                    rows += ConsoleDetailRow(label = tk.DETAIL, value = seg, isAlert = true, isSubRow = true)
                 }
             }
             continue
         }
 
         // 3. 安装失败目标清单（每个目标单独占一行便于截图定位）
-        if (line.startsWith("失败目标:")) {
+        if (line.startsWith("${tk.FAILED_TARGETS}:")) {
             rows += ConsoleDetailRow(
-                label = "失败目标",
+                label = tk.FAILED_TARGETS,
                 value = formatMultiLineList(line.substringAfter(':')),
                 isAlert = true,
             )
@@ -1187,9 +1231,9 @@ internal fun parseConsoleDetailRows(details: List<String>): List<ConsoleDetailRo
         }
 
         // 4. LibXposed 目标进程快照（每进程占一行）
-        if (line.startsWith("目标进程:")) {
+        if (line.startsWith("${tk.TARGET_PROCESSES}:")) {
             rows += ConsoleDetailRow(
-                label = "进程",
+                label = tk.PROCESS,
                 value = formatMultiLineList(line.substringAfter(':')),
             )
             continue
@@ -1199,7 +1243,7 @@ internal fun parseConsoleDetailRows(details: List<String>): List<ConsoleDetailRo
         val segments = splitPipeSegments(line)
         if (segments.size >= 4 && segments.all { '=' in it && ':' !in it }) {
             rows += ConsoleDetailRow(
-                label = "状态",
+                label = tk.STATUS,
                 value = segments.joinToString(" · ") { protectEqualsPair(it) },
             )
             continue
@@ -1212,7 +1256,7 @@ internal fun parseConsoleDetailRows(details: List<String>): List<ConsoleDetailRo
                 colonIdx > 0 && (eqIdx < 0 || colonIdx < eqIdx) -> {
                     val key = seg.substring(0, colonIdx).trim()
                     val rawVal = seg.substring(colonIdx + 1).trim()
-                    val value = if (',' !in rawVal && '=' in rawVal && ' ' in rawVal) {
+                    val value = if (',' !in rawVal && '=' in rawVal && ' ' in rawVal && TxInline.OPEN !in rawVal) {
                         formatEqualsTokenGroup(rawVal)
                     } else {
                         rawVal
@@ -1223,14 +1267,14 @@ internal fun parseConsoleDetailRows(details: List<String>): List<ConsoleDetailRo
                     val key = seg.substring(0, eqIdx).trim()
                     val rawVal = seg.substring(eqIdx + 1).trim()
                     val value = when (key) {
-                        "作用域" -> formatCommaList(rawVal)
-                        "云名单" -> rawVal.replace("/", " / ")
+                        tk.SCOPE -> formatCommaList(rawVal)
+                        tk.CLOUD_LISTS -> rawVal.replace("/", " / ")
                         else -> rawVal
                     }
                     rows += ConsoleDetailRow(label = key, value = value)
                 }
                 else -> {
-                    val label = if (idx == 0 && seg.contains("API ")) "框架" else "信息"
+                    val label = if (idx == 0 && seg.contains("API ")) tk.FRAMEWORK else tk.INFO
                     rows += ConsoleDetailRow(label = label, value = seg)
                 }
             }
@@ -1316,21 +1360,22 @@ internal fun buildHookCheckReportText(
     diagnostics: List<HookDiagnosticEntry>,
     rawCoverageWire: String = "",
     timestamp: LocalDateTime = LocalDateTime.now(),
+    resolve: (String) -> String = { it },
 ): String = buildString {
-    appendLine("XMillet 运行环境与服务检测")
+    appendLine(resolve(Tx.of("hookcheck_report_header")))
     appendLine(timestamp.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")))
     if (envLines.isNotEmpty()) {
-        envLines.forEach { appendLine(it) }
+        envLines.forEach { appendLine(resolve(it)) }
     }
     if (rawCoverageWire.isNotBlank()) {
         appendLine("Wire: $rawCoverageWire")
     }
     diagnostics.forEach { item ->
         appendLine()
-        appendLine("${glyphOf(item.level)} ${item.title} · ${item.summaryText}")
-        appendLine("目标：${item.targetClassOrMethod}")
-        item.consoleLines.forEach { appendLine("  · $it") }
-        appendLine(item.detailText)
-        item.suggestion?.let { appendLine("建议：$it") }
+        appendLine("${glyphOf(item.level)} ${resolve(item.title)} · ${resolve(item.summaryText)}")
+        appendLine(resolve(Tx.of("hookcheck_report_target", resolve(item.targetClassOrMethod))))
+        item.consoleLines.forEach { appendLine("  · ${resolve(it)}") }
+        appendLine(resolve(item.detailText))
+        item.suggestion?.let { appendLine(resolve(Tx.of("hookcheck_report_suggestion", resolve(it)))) }
     }
 }

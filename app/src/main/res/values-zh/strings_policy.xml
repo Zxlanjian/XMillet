@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="policy_flag_white_label">免冻白名单</string>
+    <string name="policy_flag_white_summary">永不冻结；主用户应用会同步把系统省电策略设为无限制</string>
+    <string name="policy_flag_message_label">消息应用</string>
+    <string name="policy_flag_message_summary">冻结态保留长连接并在收到推送或切网时短暂解冻处理消息；把系统推送服务（Google Play 服务）加进来则保持其不冻结，息屏也能收到 FCM 推送</string>
+    <string name="policy_flag_not_freeze_fgs_label">前台服务时不冻结</string>
+    <string name="policy_flag_not_freeze_fgs_summary">检测到活跃前台服务（播放、导航、下载）时阻止冻结</string>
+    <string name="policy_flag_force_freeze_label">强制冻结</string>
+    <string name="policy_flag_force_freeze_summary">向官方请求冻结，低延迟视频解码、前台服务、按需下载等软保护不再生效</string>
+    <string name="policy_flag_block_thaw_label">禁止后台解冻</string>
+    <string name="policy_flag_block_thaw_summary">仅放行前台打开，并全天候延后该冻结应用的非闹钟 Alarm（依附强制冻结）</string>
+    <string name="policy_flag_forbid_sync_label">阻止同步 Binder 唤醒</string>
+    <string name="policy_flag_forbid_sync_summary">拦截 Sync Binder 与 MilletHandler 唤醒（依附强制冻结）；Check Binder 是系统因在途 Binder 事务发起的保护性解冻，拦截后调用方可能等待 5 秒超时</string>
+    <string name="policy_flag_ignore_network_wake_label">忽略网络唤醒</string>
+    <string name="policy_flag_ignore_network_wake_summary">推送与网络变化不再唤醒，消息会延迟到手动打开（依附强制冻结）</string>
+    <string name="policy_flag_download_protect_label">按需下载防误冻</string>
+    <string name="policy_flag_download_protect_summary">准备冻结时采样双向网速，≥ 100 KB/s 时暂缓冻结防断流</string>
+    <string name="policy_describe_none">未配置</string>
+    <string name="policy_describe_oom_default">默认留存</string>
+    <string name="policy_describe_oom_moderate">留存中优先</string>
+    <string name="policy_describe_oom_strong">留存高优先</string>
+    <string name="policy_tpl_unrestricted_name">完全放行</string>
+    <string name="policy_tpl_unrestricted_description">永不冻结并清除后台留存覆写。适合输入法、桌面插件、自动化工具等必须常驻的应用；主用户应用会同步系统省电策略为无限制。</string>
+    <string name="policy_tpl_message_name">消息保活</string>
+    <string name="policy_tpl_message_description">正常冻结，保留长连接并在收到推送或切网时短暂解冻处理消息。适合聊天、邮件、待办提醒等需要及时接收消息的应用。</string>
+    <string name="policy_tpl_force_message_name">强冻消息唤醒</string>
+    <string name="policy_tpl_force_message_description">离开前台快速冻结，压制同步 Binder、后台服务等非消息唤醒；保留深睡网络、长连接保活、内核网络包与官方推送唤醒，保障息屏与深睡下消息和来电秒冻秒解。</string>
+    <string name="policy_tpl_badge_new">新</string>
+    <string name="policy_tpl_offline_name">离线冻结</string>
+    <string name="policy_tpl_offline_description">强制冻结并压制后台解冻、同步 Binder，同时忽略网络唤醒并全天候延后自身非闹钟 Alarm，冻结持续到手动打开或系统级 FCM/MiPush 广播到达。</string>
+    <string name="policy_tpl_custom_description">自定义组合：%1$s</string>
+    <string name="policy_state_oom_only">仅后台留存（%1$s）</string>
+    <string name="policy_state_current">当前：%1$s</string>
+    <string name="policy_state_current_custom">当前：自定义组合（%1$s）</string>
+    <string name="policy_sys_battery_no_restrict">无限制（系统将跳过常规冻结）</string>
+    <string name="policy_sys_battery_message_doze">深睡网络可达（仅 AOSP 白名单，不影响正常墓碑冻结）</string>
+    <string name="policy_sys_battery_ignoring_opt">已忽略电池优化（AOSP 白名单）</string>
+    <string name="policy_sys_battery_smart">智能优化（未设为无限制）</string>
+    <string name="policy_sys_battery_loading">读取中…</string>
+    <string name="policy_diagnosis_error_unreachable">无法连接到系统服务诊断接口：请确认模块已激活且 system_server 已重载到最新版本。</string>
+    <string name="policy_diagnosis_error_exception">诊断异常：%1$s</string>
+    <string name="policy_toast_battery_write_failed">系统省电策略写入失败：需要模块在线或 Root 授权</string>
+    <string name="policy_toast_battery_restore_failed">恢复系统省电策略失败：需要模块在线或 Root 授权</string>
+    <string name="policy_app_profile_title">应用策略配置</string>
+    <string name="policy_cd_back">返回</string>
+    <string name="policy_cd_frozen_state">已冻结状态</string>
+    <string name="policy_cd_unfrozen_diagnosis">未冻结诊断</string>
+    <string name="policy_cd_more_actions">更多操作</string>
+    <string name="policy_menu_launch_app">启动该应用</string>
+    <string name="policy_menu_app_details">系统应用详情页</string>
+    <string name="policy_toast_no_launcher_entry">该应用无桌面启动入口</string>
+    <string name="policy_tag_dual_app">双开</string>
+    <string name="policy_profile_unrestricted_warning_force">系统省电策略为「无限制 (MILLET_NO_RESTRICT_APP)」；已开启强制冻结，模块将在冻结过滤与息屏时绕过该无限制豁免。</string>
+    <string name="policy_profile_unrestricted_warning">系统省电策略为「无限制 (MILLET_NO_RESTRICT_APP)」，系统原生会跳过常规墓碑冻结；如需正常冻结，请点下方前往系统设置切换为「智能限制后台运行」。</string>
+    <string name="policy_profile_process_snapshot_title">进程快照 (%1$d)</string>
+    <string name="policy_cd_refresh_processes">刷新进程状态</string>
+    <string name="policy_profile_snapshot_failed_kept">进程快照不可用，本次采集失败；保留上次成功快照。</string>
+    <string name="policy_profile_scanning">正在扫描进程...</string>
+    <string name="policy_profile_snapshot_unavailable">进程快照不可用</string>
+    <string name="policy_profile_snapshot_preparing">正在准备进程快照...</string>
+    <string name="policy_profile_no_process">快照中没有该 UID 的进程</string>
+    <string name="policy_profile_please_wait">请稍候...</string>
+    <string name="policy_profile_snapshot_failed_retry">本次采集失败，点击刷新可重试</string>
+    <string name="policy_profile_snapshot_after_transition">转场结束后立即读取进程表</string>
+    <string name="policy_profile_no_process_hint">仅表示本次采集未返回目标 UID 的进程，不推断原因</string>
+    <string name="policy_profile_total_memory">总物理内存：%1$s</string>
+    <string name="policy_profile_main_process">● 主进程\u0020</string>
+    <string name="policy_profile_sub_process">○ 子进程\u0020</string>
+    <string name="policy_profile_frozen_unknown_mode">已冻结（方式未知）</string>
+    <string name="policy_profile_not_frozen">未冻结</string>
+    <string name="policy_profile_freeze_state_unknown">冻结状态未知</string>
+    <string name="policy_profile_proc_memory_pid">物理内存: %1$s · PID: %2$d</string>
+    <string name="policy_profile_alive">存活中</string>
+    <string name="policy_profile_proc_uptime_wchan">运行时长: %1$s · 内核通道: %2$s</string>
+    <string name="policy_profile_services_none">挂载服务: 无活跃服务</string>
+    <string name="policy_profile_section_exemption">冻结豁免与保活策略</string>
+    <string name="policy_profile_white_title">加入 XMillet 免冻结白名单</string>
+    <string name="policy_profile_white_summary_dual">此双开实例加入模块免冻结名单，并关闭冲突策略；不修改系统包名级省电策略</string>
+    <string name="policy_profile_white_summary">永不冻结此应用（开启后自动关闭消息应用与强制冻结，并同步设为系统省电策略无限制）</string>
+    <string name="policy_profile_message_title">设为消息应用</string>
+    <string name="policy_profile_message_summary">允许收到网络推送包后短暂解冻处理消息（与免冻结白名单、忽略网络唤醒互斥）</string>
+    <string name="policy_profile_fgs_title">存在前台服务时不冻结</string>
+    <string name="policy_profile_fgs_summary">当 Aurogon 检测到活跃 ForegroundService 时阻止冻结（与免冻结白名单、强制冻结互斥）</string>
+    <string name="policy_profile_download_summary_in_white">当前已加入免冻结白名单，无需重复开启</string>
+    <string name="policy_profile_download_summary_force">当前已开启强制冻结，下载防误冻不会阻止强冻</string>
+    <string name="policy_profile_download_summary">仅在准备冻结时采样双向网速，超过 100 KB/s 时暂缓冻结，避免网盘/浏览器/游戏更新断流</string>
+    <string name="policy_profile_download_title">按需下载网速防误冻</string>
+    <string name="policy_profile_oom_summary_in_white">当前已加入免冻结白名单，此项仅在应用处于冻结态时生效</string>
+    <string name="policy_profile_oom_summary_default">默认跟随系统内存回收顺序；低内存机型切回常重载时可调高优先级</string>
+    <string name="policy_profile_oom_summary_raised_compact_hint">冻结期间提升后台留存优先级（adj=%1$d）以降低 LMKD 查杀概率，解冻或回前台自动恢复（低内存机型建议开启「冻结后压缩内存」）</string>
+    <string name="policy_profile_oom_summary_raised">冻结期间提升后台留存优先级（adj=%1$d）以降低 LMKD 查杀概率，解冻或回前台自动恢复</string>
+    <string name="policy_oom_title">后台留存优先级</string>
+    <string name="policy_section_force">强力冻结与唤醒压制</string>
+    <string name="policy_profile_force_title">强制冻结</string>
+    <string name="policy_profile_force_summary">低延迟视频解码、前台服务、按需下载等软保护不再生效，（与免冻结白名单、前台服务时不冻结互斥）</string>
+    <string name="policy_profile_block_thaw_title">禁止后台解冻</string>
+    <string name="policy_profile_block_thaw_summary">仅放行 Activity 启动与切换前台解冻，强力压制其他后台唤醒</string>
+    <string name="policy_profile_forbid_sync_title">阻止同步 Binder 唤醒</string>
+    <string name="policy_profile_forbid_sync_summary">拦截 Sync Binder 与 MilletHandler what=13 唤醒；勾选后 Check Binder 保护性解冻也会被拦，调用方可能等待 5 秒超时</string>
+    <string name="policy_profile_ignore_network_title">忽略网络唤醒</string>
+    <string name="policy_profile_ignore_network_summary">不再因推送、网络变化唤醒该应用，冻结会一直保持到手动打开（与设为消息应用互斥；代价是消息延迟送达）</string>
+    <string name="policy_profile_section_system_battery">系统省电策略</string>
+    <string name="policy_profile_current_policy">当前策略</string>
+    <string name="policy_profile_current_policy_dual">%1$s；系统策略按包名共享，不能为双开独立设置；模块名单可按实例独立设置</string>
+    <string name="policy_list_separator">；</string>
+    <string name="policy_battery_sync_requirement">（需要模块在线或 Root 授权）</string>
+    <string name="policy_xposed_service_not_connected">Xposed 服务未连接</string>
+    <string name="policy_scope_core_granted">核心作用域已授权</string>
+    <string name="policy_scope_granted">已授权作用域: %1$s</string>
+    <string name="policy_scope_denied">作用域授权被拒绝</string>
+    <string name="policy_hot_reload_unsupported">当前框架不支持 API 102 热重载</string>
+    <string name="policy_hot_reload_in_progress">目标进程正在热重载中，请稍候</string>
+    <string name="policy_hot_reload_no_target">未发现可热重载的目标进程</string>
+    <string name="policy_hot_reload_partial">热重载完成 %1$s/%2$s，未完成: %3$s</string>
+    <string name="policy_oom_no_change">不改动</string>
+    <string name="policy_toast_template_created">已创建模板「%1$s」</string>
+    <string name="policy_toast_template_save_failed">模板保存失败：名称或策略组合无效</string>
+    <string name="policy_toast_template_saved">模板已保存</string>
+    <string name="policy_templates_title">策略模板</string>
+    <string name="policy_new_custom_template">新建自定义模板</string>
+    <string name="policy_new_custom_template_summary">命名并勾选需要的策略，之后可批量套用到应用</string>
+    <string name="policy_preset_templates">预设模板</string>
+    <string name="policy_custom_templates">自定义模板</string>
+    <string name="policy_template_unused">未使用</string>
+    <string name="policy_template_missing">模板不存在</string>
+    <string name="policy_template_missing_summary">该自定义模板可能已被删除，点击返回</string>
+    <string name="policy_template_actions">模板操作</string>
+    <string name="policy_edit_template">编辑模板</string>
+    <string name="policy_delete_template">删除模板</string>
+    <string name="policy_tag_preset">预设</string>
+    <string name="policy_tag_custom">自定义</string>
+    <string name="policy_template_warning_white">套用后主用户应用会同步把系统省电策略设为无限制；移除或改套其他模板时恢复为智能推荐。需要模块在线或 Root 授权，失败会自动回滚。</string>
+    <string name="policy_template_warning_ignore_network">该模板包含「忽略网络唤醒」：冻结会保持到手动打开，聊天类应用的消息会明显延迟。</string>
+    <string name="policy_template_included">包含的策略</string>
+    <string name="policy_state_on">开启</string>
+    <string name="policy_state_off">关闭</string>
+    <string name="policy_template_oom_keep">套用时保留应用原有的后台留存优先级</string>
+    <string name="policy_template_oom_set">套用时将冻结态后台留存优先级设为「%1$s」</string>
+    <string name="policy_template_off_removed_hint">套用时，标为「关闭」的策略会从应用上移除。</string>
+    <string name="policy_remove_all">全部移除</string>
+    <string name="policy_batch_apply">批量套用</string>
+    <string name="policy_template_users_title">正在使用 (%1$d)</string>
+    <string name="policy_template_no_users">暂无应用使用此模板</string>
+    <string name="policy_template_no_users_summary">点击选择应用并一键套用</string>
+    <string name="policy_remove_policy">移除策略</string>
+    <string name="policy_remove_dialog_oom_note">后台留存优先级也会恢复为默认。</string>
+    <string name="policy_remove_dialog_white_note">主用户应用的系统省电策略会恢复为智能推荐。</string>
+    <string name="policy_remove">移除</string>
+    <string name="policy_resync_dialog_title">同步到已套用的应用？</string>
+    <string name="policy_sync">同步</string>
+    <string name="policy_not_now">暂不</string>
+    <string name="policy_delete_template_message">删除「%1$s」不会改动已套用应用的策略，它们之后会显示为自定义组合。</string>
+    <string name="policy_delete">删除</string>
+    <string name="policy_editor_error_empty_name">请输入模板名称</string>
+    <string name="policy_editor_error_duplicate">名称与「%1$s」重复</string>
+    <string name="policy_editor_error_no_flag">至少开启一项策略</string>
+    <string name="policy_section_exemption">冻结豁免与保活</string>
+    <string name="policy_oom_title_optional">后台留存优先级（可选）</string>
+    <string name="policy_editor_oom_white_hint">免冻白名单应用不进入冻结态，无法设置中/高后台留存优先级</string>
+    <string name="policy_editor_oom_keep_hint">选「不改动」时，套用模板会保留每个应用原有的后台留存优先级</string>
+    <string name="policy_editor_hint_same_combo">与「%1$s」组合相同，套用效果一致</string>
+    <string name="policy_editor_hint_changed">修改组合后，可选择是否同步到已套用的应用</string>
+    <string name="policy_editor_hint_selected">已选：%1$s</string>
+    <string name="policy_cancel">取消</string>
+    <string name="policy_save">保存</string>
+    <string name="policy_editor_name_placeholder">模板名称（最多 %1$d 字）</string>
+    <string name="policy_picker_title">套用「%1$s」</string>
+    <string name="policy_picker_search_placeholder">搜索应用名称、包名或 UID...</string>
+    <string name="policy_picker_include_system">含系统应用</string>
+    <string name="policy_picker_select_all">全选结果</string>
+    <string name="policy_picker_clear">清空</string>
+    <string name="policy_picker_loading">正在加载可选应用…</string>
+    <string name="policy_picker_empty">没有可套用的应用</string>
+    <string name="policy_picker_no_match">没有匹配的应用</string>
+    <string name="policy_picker_select_apps">请选择应用</string>
+    <string name="policy_app_name_dual">%1$s（双开）</string>
+    <string name="policy_tag_recommended">推荐</string>
+    <string name="policy_describe_join_1">%1$s</string>
+    <string name="policy_describe_join_2">%1$s · %2$s</string>
+    <string name="policy_describe_join_3">%1$s · %2$s · %3$s</string>
+    <string name="policy_describe_join_4">%1$s · %2$s · %3$s · %4$s</string>
+    <string name="policy_describe_join_5">%1$s · %2$s · %3$s · %4$s · %5$s</string>
+    <string name="policy_describe_join_6">%1$s · %2$s · %3$s · %4$s · %5$s · %6$s</string>
+    <string name="policy_describe_join_7">%1$s · %2$s · %3$s · %4$s · %5$s · %6$s · %7$s</string>
+    <string name="policy_describe_join_8">%1$s · %2$s · %3$s · %4$s · %5$s · %6$s · %7$s · %8$s</string>
+    <string name="policy_describe_join_9">%1$s · %2$s · %3$s · %4$s · %5$s · %6$s · %7$s · %8$s · %9$s</string>
+    <plurals name="policy_profile_process_count">
+        <item quantity="other">共 %1$d 个进程</item>
+    </plurals>
+    <plurals name="policy_profile_services_count">
+        <item quantity="other">挂载服务 (%1$d 个):</item>
+    </plurals>
+    <plurals name="policy_battery_sync_failed_on">
+        <item quantity="other">%1$d 个应用写入系统省电策略失败，已移出免冻白名单</item>
+    </plurals>
+    <plurals name="policy_battery_sync_failed_off">
+        <item quantity="other">%1$d 个应用恢复系统省电策略失败，已保留免冻白名单</item>
+    </plurals>
+    <plurals name="policy_hot_reload_done">
+        <item quantity="other">已热重载 %2$s/%1$d 个目标进程</item>
+    </plurals>
+    <plurals name="policy_hot_reload_done_ongoing">
+        <item quantity="other">已热重载 %2$s/%1$d 个目标进程，%3$s 个正在进行中</item>
+    </plurals>
+    <plurals name="policy_apply_result_unchanged">
+        <item quantity="other">，%1$d 个无需变更</item>
+    </plurals>
+    <plurals name="policy_apply_result_skipped">
+        <item quantity="other">，%1$d 个不受模块管理已跳过</item>
+    </plurals>
+    <plurals name="policy_apply_result_battery_sync">
+        <item quantity="other">；正在后台同步 %1$d 个应用的系统省电策略</item>
+    </plurals>
+    <plurals name="policy_template_usage">
+        <item quantity="other">%1$d 个应用</item>
+    </plurals>
+    <plurals name="policy_template_in_use">
+        <item quantity="other">%1$d 个应用在用</item>
+    </plurals>
+    <plurals name="policy_applied_to">
+        <item quantity="other">已将「%1$s」套用到 %2$d 个应用</item>
+    </plurals>
+    <plurals name="policy_remove_dialog_message">
+        <item quantity="other">将关闭 %1$d 个应用的全部 8 项策略，恢复为未配置状态。</item>
+    </plurals>
+    <plurals name="policy_removed_from">
+        <item quantity="other">已移除 %1$d 个应用的全部策略</item>
+    </plurals>
+    <plurals name="policy_resync_dialog_message">
+        <item quantity="other">模板组合已变更。是否把新组合同步到之前使用该模板的 %1$d 个应用？不同步则它们保持原状态。</item>
+    </plurals>
+    <plurals name="policy_synced_to">
+        <item quantity="other">已将新组合同步到 %1$d 个应用</item>
+    </plurals>
+    <plurals name="policy_picker_already_using">
+        <item quantity="other">匹配到的 %1$d 个应用已在使用「%2$s」</item>
+    </plurals>
+    <plurals name="policy_picker_apply_to">
+        <item quantity="other">套用到 %1$d 个应用</item>
+    </plurals>
+</resources>

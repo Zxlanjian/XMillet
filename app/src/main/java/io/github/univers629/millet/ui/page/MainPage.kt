@@ -1,4 +1,6 @@
 package io.github.univers629.millet.ui.page
+import io.github.univers629.millet.R
+import androidx.compose.ui.res.stringResource
 
 // Extracted from the activity shell to mirror the reference navigation layout:
 // MainActivity keeps the activity/navigation wiring, this file owns the tab page.
@@ -427,7 +429,7 @@ BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = "选择左侧任意一项",
+                                    text = stringResource(R.string.shell_select_item_left),
                                     fontSize = 15.sp,
                                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 )

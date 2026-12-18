@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="xposed_description">小米官方墓碑 Millet 的增强模块：接管冻结与省电策略，附日志与统计</string>
+</resources>

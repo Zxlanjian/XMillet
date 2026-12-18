@@ -1,5 +1,6 @@
 package io.github.univers629.millet.ui.model
 
+import io.github.univers629.millet.core.Tx
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -24,7 +25,7 @@ class DozeSessionLabelsTest {
 
     @Test
     fun chargingSessionReportsCharging() {
-        assertEquals("充电中", session(80, 82, charged = true).batteryLabel())
+        assertEquals(Tx.of("stats_doze_battery_charging"), session(80, 82, charged = true).batteryLabel())
     }
 
     @Test
@@ -38,8 +39,8 @@ class DozeSessionLabelsTest {
         // 回填只有时间与维护次数：电量为 -1、没有 CPU 明细
         val backfilled = session(-1, -1)
         assertEquals(true, backfilled.isBackfilled())
-        assertEquals("开机回填", backfilled.batteryLabel())
-        assertEquals("维护 2 次 · 开机回填", session(-1, -1, maint = 2).summaryLabel())
+        assertEquals(Tx.of("stats_doze_battery_backfilled"), backfilled.batteryLabel())
+        assertEquals(Tx.plural("stats_doze_session_summary", 2, Tx.of("stats_doze_battery_backfilled")), session(-1, -1, maint = 2).summaryLabel())
     }
 
     @Test
@@ -54,12 +55,12 @@ class DozeSessionLabelsTest {
                 label = "微信"
             )
         )
-        assertEquals("电量未知", session(-1, -1, apps = apps).batteryLabel())
+        assertEquals(Tx.of("stats_doze_battery_unknown"), session(-1, -1, apps = apps).batteryLabel())
     }
 
     @Test
     fun chargingWinsOverBatteryRange() {
-        assertEquals("充电中", session(50, 55, charged = true).batteryLabel())
+        assertEquals(Tx.of("stats_doze_battery_charging"), session(50, 55, charged = true).batteryLabel())
     }
 
     @Test

@@ -21,6 +21,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import io.github.univers629.millet.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -55,7 +58,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme.isDynamicColor
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 
-private val CLOUD_TAB_TITLES: List<String> = CloudWhitelistTab.entries.map { it.title }
 private val UninstalledRowInsideMargin = PaddingValues(horizontal = 14.dp, vertical = 11.dp)
 
 /**
@@ -133,13 +135,15 @@ private fun CloudWhitelistContent(
     val listReady = rememberTransitionSettledListReady()
     val listAlpha = rememberListRevealAlpha(listReady)
 
+    val cloudTabTitles = CloudWhitelistTab.entries.map { stringResource(it.titleRes) }
+
     PolicySubPageScaffold(
-        title = "官方云白名单",
+        title = stringResource(R.string.main_official_cloud_whitelist),
         onBack = onBack,
         bottomContent = if (effectiveLists != null) {
             { tabBackdrop, underBar ->
                 GlassSegmentedTabRow(
-                    tabs = CLOUD_TAB_TITLES,
+                    tabs = cloudTabTitles,
                     selectedIndex = selectedTabIndex,
                     onSelect = onSelectTab,
                     backdrop = tabBackdrop,
@@ -156,7 +160,7 @@ private fun CloudWhitelistContent(
         actions = {
             BarIconButton(
                 icon = MiuixIcons.Symbol.Refresh,
-                contentDescription = "刷新云端名单",
+                contentDescription = stringResource(R.string.main_cloud_cd_refresh),
                 onClick = onRefresh,
                 enabled = !isRefreshing,
             )
@@ -169,7 +173,7 @@ private fun CloudWhitelistContent(
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
                         .padding(bottom = 12.dp),
-                    message = "尚未读取到 PowerKeeper 云端名单。开机或模块热重载后上报可能晚于首屏到达，请稍候刷新；若持续为空，请在 LSPosed 中确认已勾选「电量与性能」。",
+                    message = stringResource(R.string.main_cloud_not_loaded_warning),
                     level = WarningLevel.Notice
                 )
                 Card(
@@ -182,11 +186,11 @@ private fun CloudWhitelistContent(
                     pressFeedbackType = PressFeedbackType.Sink
                 ) {
                     BasicComponent(
-                        title = if (isRefreshing) "正在读取云端名单…" else "点击重新读取",
-                        summary = "数据来自 PowerKeeper 本地云端配置，不发起网络请求"
+                        title = stringResource(if (isRefreshing) R.string.main_cloud_reading else R.string.main_cloud_tap_reread),
+                        summary = stringResource(R.string.main_cloud_source_note)
                     )
                 }
-                SmallTitle(text = "云名单拦截控制")
+                SmallTitle(text = stringResource(R.string.main_cloud_block_control))
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -194,28 +198,28 @@ private fun CloudWhitelistContent(
                         .padding(bottom = 12.dp)
                 ) {
                     SwitchPreference(
-                        title = "启用官方云免冻",
+                        title = stringResource(R.string.main_cloud_enable_doze),
                         summary = if (blockCloudDoze) {
-                            "已屏蔽 dozeWhiteListApps 读取与更新，由本地策略接管"
+                            stringResource(R.string.main_cloud_doze_blocked_short)
                         } else {
-                            "允许系统使用官方云端 Doze 免休眠名单"
+                            stringResource(R.string.main_cloud_doze_allowed_short)
                         },
                         checked = !blockCloudDoze,
                         onCheckedChange = onUpdateCloudDozeEnabled
                     )
                     SwitchPreference(
-                        title = "启用官方云墓碑白",
+                        title = stringResource(R.string.main_cloud_enable_frozen),
                         summary = if (blockCloudFrozen) {
-                            "已屏蔽 FrozenNewWhiteList 注入与更新，由本地策略接管（关闭后 GMS 更易被原生冻结，依赖 FCM 推送时建议配合专门模块或将 GMS 加入免冻白名单）"
+                            stringResource(R.string.main_cloud_frozen_blocked_short)
                         } else {
-                            "允许系统按官方云端名单免冻后台应用；本地「强制冻结」仍优先"
+                            stringResource(R.string.main_cloud_frozen_allowed)
                         },
                         checked = !blockCloudFrozen,
                         onCheckedChange = onUpdateCloudFrozenEnabled
                     )
                     BasicComponent(
-                        title = "云启动放行（launchRestrict · 只读）",
-                        summary = "含输入法、相册、媒体提供器等系统关键组件，不支持整表屏蔽"
+                        title = stringResource(R.string.main_cloud_launch_readonly_title),
+                        summary = stringResource(R.string.main_cloud_launch_readonly_short)
                     )
                 }
             }
@@ -229,13 +233,13 @@ private fun CloudWhitelistContent(
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)
                     .padding(bottom = 8.dp),
-                message = "以下三条名单由 PowerKeeper 从系统云端配置库读取（只读）；点击已安装应用可进入应用配置页调整本地策略。",
+                message = stringResource(R.string.main_cloud_header_note),
                 level = WarningLevel.Notice
             )
             MiuixCapsuleSearchBar(
                 query = searchQuery,
                 onQueryChange = onSearchQueryChange,
-                placeholder = "搜索应用名称或包名..."
+                placeholder = stringResource(R.string.main_cloud_search_placeholder)
             )
             Spacer(Modifier.height(12.dp))
         }
@@ -269,7 +273,7 @@ private fun CloudWhitelistContent(
                         )
                         when (currentTab) {
                             CloudWhitelistTab.DOZE -> StatusTagMiuix(
-                                label = if (blockCloudDoze) "已屏蔽" else "已启用",
+                                label = stringResource(if (blockCloudDoze) R.string.main_cloud_blocked else R.string.main_cloud_enabled),
                                 backgroundColor = if (blockCloudDoze) {
                                     blockedBg
                                 } else {
@@ -280,7 +284,7 @@ private fun CloudWhitelistContent(
                             )
 
                             CloudWhitelistTab.FROZEN -> StatusTagMiuix(
-                                label = if (blockCloudFrozen) "已屏蔽" else "已启用",
+                                label = stringResource(if (blockCloudFrozen) R.string.main_cloud_blocked else R.string.main_cloud_enabled),
                                 backgroundColor = if (blockCloudFrozen) {
                                     blockedBg
                                 } else {
@@ -291,7 +295,7 @@ private fun CloudWhitelistContent(
                             )
 
                             CloudWhitelistTab.LAUNCH -> StatusTagMiuix(
-                                label = "只读",
+                                label = stringResource(R.string.main_cloud_readonly),
                                 backgroundColor = Color.Transparent,
                                 contentColor = colorScheme.onSurfaceVariantSummary,
                                 borderColor = colorScheme.outline,
@@ -299,7 +303,7 @@ private fun CloudWhitelistContent(
                             )
                         }
                         StatusTagMiuix(
-                            label = "已装 ${uiState.installedPkgCount} / 共 ${uiState.tabPackageCount}",
+                            label = stringResource(R.string.main_cloud_installed_of_total, uiState.installedPkgCount, uiState.tabPackageCount),
                             backgroundColor = colorScheme.secondaryContainerVariant,
                             contentColor = colorScheme.onSecondaryContainerVariant,
                             fontSize = 13.sp
@@ -307,7 +311,7 @@ private fun CloudWhitelistContent(
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = currentTab.description,
+                        text = stringResource(currentTab.descriptionRes),
                         fontSize = 12.5.sp,
                         lineHeight = 18.sp,
                         color = colorScheme.onSurfaceVariantSummary
@@ -316,30 +320,30 @@ private fun CloudWhitelistContent(
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                 when (currentTab) {
                     CloudWhitelistTab.DOZE -> SwitchPreference(
-                        title = "启用官方云免冻",
+                        title = stringResource(R.string.main_cloud_enable_doze),
                         summary = if (blockCloudDoze) {
-                            "已屏蔽官方 Doze 云白名单读取与新下发，由本地省电与 Doze 策略接管"
+                            stringResource(R.string.main_cloud_doze_blocked)
                         } else {
-                            "允许 PowerKeeper 按官方云端名单豁免 Doze 深度休眠"
+                            stringResource(R.string.main_cloud_doze_allowed)
                         },
                         checked = !blockCloudDoze,
                         onCheckedChange = onUpdateCloudDozeEnabled
                     )
 
                     CloudWhitelistTab.FROZEN -> SwitchPreference(
-                        title = "启用官方云墓碑白",
+                        title = stringResource(R.string.main_cloud_enable_frozen),
                         summary = if (blockCloudFrozen) {
-                            "已屏蔽官方云墓碑白名单注入与新下发，由本地免冻白名单与冻结策略接管（关闭后 GMS 更易被原生冻结，依赖 FCM 推送时建议配合专门模块或将 GMS 加入免冻白名单）"
+                            stringResource(R.string.main_cloud_frozen_blocked)
                         } else {
-                            "允许系统按官方云端名单免冻后台应用；本地「强制冻结」仍优先"
+                            stringResource(R.string.main_cloud_frozen_allowed)
                         },
                         checked = !blockCloudFrozen,
                         onCheckedChange = onUpdateCloudFrozenEnabled
                     )
 
                     CloudWhitelistTab.LAUNCH -> BasicComponent(
-                        title = "该名单仅支持查看",
-                        summary = "含输入法、相册、媒体提供器等系统关键组件，整表屏蔽易引发异常；点击下方已安装应用可单独调整策略"
+                        title = stringResource(R.string.main_cloud_launch_view_only),
+                        summary = stringResource(R.string.main_cloud_launch_view_only_summary)
                     )
                 }
             }
@@ -353,7 +357,7 @@ private fun CloudWhitelistContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     PickerChip(
-                        text = "显示未安装包名 (${uiState.uninstalledBadgeCount})",
+                        text = stringResource(R.string.main_cloud_show_uninstalled, uiState.uninstalledBadgeCount),
                         selected = showUninstalled,
                         onClick = onToggleShowUninstalled
                     )
@@ -363,12 +367,12 @@ private fun CloudWhitelistContent(
 
         // 3. 本机已安装应用（可点进单应用配置页）
         item(key = "cloud_installed_title") {
-            SmallTitle(text = "本机已安装 (${installedMatches.size})")
+            SmallTitle(text = stringResource(R.string.main_cloud_installed_header, installedMatches.size))
         }
         if (!listReady || uiState.isComputing) {
             item(key = "cloud_loading", contentType = "loading") {
                 ListLoadingIndicator(
-                    label = if (uiState.isComputing) "正在整理云白名单…" else null,
+                    label = if (uiState.isComputing) stringResource(R.string.main_cloud_organizing) else null,
                 )
             }
         } else if (installedMatches.isEmpty()) {
@@ -395,16 +399,20 @@ private fun CloudWhitelistContent(
                 ) {
                     BasicComponent(
                         title = when {
-                            canRevealUninstalled -> "已安装应用中无匹配项"
-                            canResetSearch -> "没有匹配的应用或包名"
-                            uiState.tabPackageCount == 0 -> "该云端名单为空"
-                            else -> "本机未安装该名单中的任何应用"
+                            canRevealUninstalled -> stringResource(R.string.main_cloud_empty_no_installed_match)
+                            canResetSearch -> stringResource(R.string.main_cloud_empty_no_match)
+                            uiState.tabPackageCount == 0 -> stringResource(R.string.main_cloud_empty_list)
+                            else -> stringResource(R.string.main_cloud_empty_none_installed)
                         },
                         summary = when {
-                            canRevealUninstalled -> "另有 ${uiState.uninstalledBadgeCount} 个未安装的云端包名匹配，点击展开查看"
-                            canResetSearch -> "点击清空搜索词"
-                            uiState.tabPackageCount == 0 -> "PowerKeeper 返回的该项配置当前不包含包名"
-                            else -> "可在上方开启「显示未安装包名」查看完整名单"
+                            canRevealUninstalled -> pluralStringResource(
+                                R.plurals.main_cloud_empty_reveal_hint,
+                                uiState.uninstalledBadgeCount,
+                                uiState.uninstalledBadgeCount,
+                            )
+                            canResetSearch -> stringResource(R.string.main_cloud_tap_clear_search)
+                            uiState.tabPackageCount == 0 -> stringResource(R.string.main_cloud_empty_list_summary)
+                            else -> stringResource(R.string.main_cloud_empty_show_uninstalled_hint)
                         }
                     )
                 }
@@ -427,7 +435,7 @@ private fun CloudWhitelistContent(
         // 4. 未安装包的原始云端包名（可选展开）
         if (listReady && !uiState.isComputing && showUninstalled && uninstalledMatches.isNotEmpty()) {
             item(key = "cloud_uninstalled_title") {
-                SmallTitle(text = "未安装 (${uninstalledMatches.size})")
+                SmallTitle(text = stringResource(R.string.main_cloud_uninstalled_header, uninstalledMatches.size))
             }
             items(
                 items = uninstalledMatches,
@@ -455,7 +463,7 @@ private fun CloudInstalledRowCard(
         trailing = {
             if (app.hasAnyConfig) {
                 StatusTagMiuix(
-                    label = "已配置",
+                    label = stringResource(R.string.main_configured),
                     backgroundColor = colorScheme.primary,
                     contentColor = colorScheme.onPrimary,
                     fontSize = 9.sp
@@ -499,7 +507,7 @@ private fun CloudUninstalledRowCard(pkg: String) {
             }
             Spacer(Modifier.width(8.dp))
             StatusTagMiuix(
-                label = "未安装",
+                label = stringResource(R.string.main_cloud_uninstalled),
                 backgroundColor = Color.Transparent,
                 contentColor = colorScheme.onSurfaceVariantSummary,
                 borderColor = colorScheme.outline,

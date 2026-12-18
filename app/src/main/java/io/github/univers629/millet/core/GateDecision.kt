@@ -25,7 +25,14 @@ enum class GateReason(
     ACTIVE_NETWORK_TRANSFER("active_network_transfer", "下载传输防误冻", blocksFreeze = true, recordsProtectStat = true),
     SYSTEM_PUSH_SERVICE("system_push_service", "系统推送服务免冻", blocksFreeze = true, recordsProtectStat = false),
     PUSH_WAKE_GRACE("push_wake_grace", "推送唤醒运行宽限", blocksFreeze = true, recordsProtectStat = false),
-    ALLOW_FREEZE("allow_freeze", "允许冻结", blocksFreeze = false, recordsProtectStat = false),
+    ALLOW_FREEZE("allow_freeze", "允许冻结", blocksFreeze = false, recordsProtectStat = false);
+
+    /**
+     * 面向 UI 的本地化标签（[Tx] 编码，资源名 `diag_gate_reason_<key>`）。
+     * [label] 仍保留中文，仅用于日志与兼容旧版记录的匹配。
+     */
+    val labelTx: String
+        get() = Tx.of("diag_gate_reason_$key")
 }
 
 /**

@@ -48,6 +48,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -56,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import io.github.univers629.millet.core.ConflictReport
 import io.github.univers629.millet.core.RootHelper
 import io.github.univers629.millet.core.SoftRebootHelper
+import io.github.univers629.millet.core.Tx
 import io.github.univers629.millet.core.VersionGate
 import io.github.univers629.millet.core.XposedPrefsBridge
 import io.github.univers629.millet.ipc.PowerKeeperBinderClient
@@ -74,6 +78,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.univers629.millet.ui.theme.isInDarkTheme
 import io.github.univers629.millet.ui.util.BlurredBar
 import io.github.univers629.millet.ui.util.rememberBlurBackdrop
+import io.github.univers629.millet.ui.util.txt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -137,6 +142,7 @@ fun HomeRoute(
     isActivated: Boolean = true,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val runtimeRepo = remember(context) { context.appUiContainer.runtimeAndAppsRepository }
     val vm: HomeViewModel = viewModel { HomeViewModel(runtimeRepo) }
     val uiState by vm.uiState.collectAsStateWithLifecycle()
@@ -153,13 +159,13 @@ fun HomeRoute(
                     try {
                         val bits = vm.ensurePowerKeeper()
                         val message = when {
-                            bits == null -> "未连接到 XMillet 系统服务，请检查 LSPosed 作用域"
-                            bits == 0 -> "启用或拉起电量与性能失败，请检查系统日志"
+                            bits == null -> resources.getString(R.string.main_home_pk_ensure_no_service)
+                            bits == 0 -> resources.getString(R.string.main_home_pk_ensure_failed)
                             bits and io.github.univers629.millet.ipc.MilletIpcContract.ENSURE_PK_BIT_CONNECTED != 0 ->
-                                "电量与性能已连接"
+                                resources.getString(R.string.main_home_pk_ensure_connected)
                             bits and io.github.univers629.millet.ipc.MilletIpcContract.ENSURE_PK_BIT_ENABLED != 0 ->
-                                "已重新启用并请求拉起电量与性能"
-                            else -> "已请求拉起电量与性能，等待双向握手"
+                                resources.getString(R.string.main_home_pk_ensure_reenabled)
+                            else -> resources.getString(R.string.main_home_pk_ensure_requested)
                         }
                         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                         pkProbeGeneration++
@@ -236,6 +242,7 @@ fun HomeScreenMiuix(
     val scrollBehavior = MiuixScrollBehavior()
     val pageListState = rememberLazyListState()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
@@ -283,7 +290,7 @@ fun HomeScreenMiuix(
                     actions = {
                         BarIconButton(
                             icon = XMilletIcons.Snowflake,
-                            contentDescription = "运行环境与服务检测",
+                            contentDescription = stringResource(R.string.main_home_cd_diagnostics),
                             tint = when (homeStatus.level) {
                                 HomeStatusLevel.WORKING -> colorScheme.primary
                                 HomeStatusLevel.PARTIAL -> Color(0xFFFF9500)
@@ -296,7 +303,7 @@ fun HomeScreenMiuix(
                         )
                         BarIconButton(
                             icon = MiuixIcons.Symbol.MoreCircle,
-                            contentDescription = "更多操作",
+                            contentDescription = stringResource(R.string.main_more_actions),
                             onClick = { showTopPopup = true },
                             holdDownState = showTopPopup,
                             anchor = menuAnchor,
@@ -310,7 +317,10 @@ fun HomeScreenMiuix(
                     anchor = menuAnchor,
                     onDismissRequest = { showTopPopup = false },
                     content = {
-                        val menuItems = listOf("软重启", "刷新状态")
+                        val menuItems = listOf(
+                            stringResource(R.string.main_home_menu_soft_reboot),
+                            stringResource(R.string.main_home_menu_refresh_status),
+                        )
                         menuItems.forEachIndexed { idx, text ->
                             MilletMenuItem(
                                 text = text,
@@ -327,8 +337,10 @@ fun HomeScreenMiuix(
                                                 withContext(Dispatchers.Main) {
                                                     Toast.makeText(
                                                         context,
-                                                        if (started) "正在软重启，系统服务将重新拉起"
-                                                        else "软重启需要先授予 Root 权限",
+                                                        resources.getString(
+                                                            if (started) R.string.main_home_soft_reboot_started
+                                                            else R.string.main_home_soft_reboot_need_root
+                                                        ),
                                                         Toast.LENGTH_SHORT
                                                     ).show()
                                                 }
@@ -382,7 +394,7 @@ fun HomeScreenMiuix(
                 if (snapshotUnavailable) {
                     item {
                         WarningCard(
-                            message = "进程快照不可用，保留上次结果；冻结统计暂不代表当前状态。",
+                            message = stringResource(R.string.main_home_snapshot_unavailable),
                             level = WarningLevel.Notice,
                             onClick = onRefresh
                         )
@@ -395,16 +407,18 @@ fun HomeScreenMiuix(
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             DataSummaryCard(
-                                title = if (snapshotUnavailable) "上次已冻结" else "当前已冻结",
+                                title = stringResource(
+                                    if (snapshotUnavailable) R.string.main_home_last_frozen else R.string.main_home_currently_frozen
+                                ),
                                 count = frozenAppCount,
-                                unit = "应用",
+                                unit = pluralStringResource(R.plurals.main_home_unit_apps, frozenAppCount),
                                 modifier = Modifier.weight(1f),
                                 onClick = { onNavigateToProcessList(1) }
                             )
                             DataSummaryCard(
-                                title = "已配置策略",
+                                title = stringResource(R.string.main_home_configured_policies),
                                 count = configuredRuleCount,
-                                unit = "应用",
+                                unit = pluralStringResource(R.plurals.main_home_unit_apps, configuredRuleCount),
                                 modifier = Modifier.weight(1f),
                                 onClick = onOpenApps
                             )
@@ -428,17 +442,17 @@ fun HomeScreenMiuix(
                         WarningCard(
                             message = when {
                                 missingPkScope ->
-                                    "LSPosed 作用域尚未勾选「电量与性能 (com.miui.powerkeeper)」。点按此处请求授权作用域。"
+                                    stringResource(R.string.main_home_warn_pk_scope_missing)
                                 pkDisabled ->
-                                    "「电量与性能 (PowerKeeper)」已被禁用，模块无法注入电量侧 Hook。点按此处由系统服务重新启用并拉起。"
+                                    stringResource(R.string.main_home_warn_pk_disabled)
                                 else ->
-                                    "「电量与性能 (PowerKeeper)」尚未连接到系统服务。点按此处尝试拉起；也可重启电量与性能进程或亮灭屏一次等待双向握手。"
+                                    stringResource(R.string.main_home_warn_pk_not_connected)
                             },
                             level = if (missingPkScope || pkDisabled) WarningLevel.Error else WarningLevel.Notice,
                             onClick = {
                                 if (missingPkScope) {
                                     XposedPrefsBridge.requestMissingScopes { _, message ->
-                                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, context.txt(message), Toast.LENGTH_SHORT).show()
                                         onRefresh()
                                     }
                                 } else {
@@ -450,7 +464,7 @@ fun HomeScreenMiuix(
                 } else if (runtimeChecked && !runtimeStatus.binderAlive) {
                     item {
                         WarningCard(
-                            message = "XMillet 系统服务未连接。请确认已在 LSPosed 中勾选启用 XMillet（作用域：系统框架 + 电量与性能）并重启系统。",
+                            message = stringResource(R.string.main_home_warn_service_not_connected),
                             level = WarningLevel.Error,
                             onClick = onRefresh
                         )
@@ -488,7 +502,7 @@ fun HomeScreenMiuix(
                                     tint = colorScheme.onBackground
                                 )
                             },
-                            title = "关于 XMillet",
+                            title = stringResource(R.string.main_home_about),
                             summary = "${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE})",
                             onClick = onOpenAbout
                         )
@@ -514,13 +528,13 @@ fun HomeScreenMiuix(
                 frameworkState = frameworkState,
                 onRequestScope = {
                     XposedPrefsBridge.requestMissingScopes { _, message ->
-                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.txt(message), Toast.LENGTH_SHORT).show()
                         onRefresh()
                     }
                 },
                 onHotReloadStale = {
                     XposedPrefsBridge.hotReloadStaleTargets { _, _, summary ->
-                        Toast.makeText(context, summary, Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.txt(summary), Toast.LENGTH_SHORT).show()
                         onRefresh()
                     }
                 },
@@ -571,9 +585,9 @@ internal fun resolveHomeStatusPresentation(
     if (!runtimeChecked && !runtimeStatus.binderAlive) {
         return HomeStatusPresentation(
             level = HomeStatusLevel.WORKING,
-            title = "工作中",
+            title = Tx.of("main_home_status_working"),
             modeLabel = "Greeze • PowerKeeper",
-            badgeLabel = "已就绪",
+            badgeLabel = Tx.of("main_ready"),
             showVersionSubtitle = true,
         )
     }
@@ -584,9 +598,9 @@ internal fun resolveHomeStatusPresentation(
     if (!runtimeStatus.binderAlive || (!greezeReady && !pkConnected)) {
         return HomeStatusPresentation(
             level = HomeStatusLevel.INACTIVE,
-            title = "未激活",
-            modeLabel = "服务未连接",
-            badgeLabel = "未就绪",
+            title = Tx.of("main_home_status_inactive"),
+            modeLabel = Tx.of("main_home_status_service_disconnected"),
+            badgeLabel = Tx.of("main_not_ready"),
             showVersionSubtitle = false,
         )
     }
@@ -621,20 +635,20 @@ internal fun resolveHomeStatusPresentation(
         val primaryFailure = failedEntries.first()
         val modeLabel = when {
             primaryFailure.id == "conflict_env" ->
-                "检测到冲突模块或属性 · 点击查看检测"
+                Tx.of("main_home_mode_conflict")
             primaryFailure.id == "millet_backend" && kernelReport?.backend == "DISABLED" ->
-                "Millet 后端未启用 · 点击查看检测"
+                Tx.of("main_home_mode_backend_disabled")
             primaryFailure.id == "millet_backend" && kernelReport?.backend == "MONITORS_UNREADY" ->
-                "Millet Monitors 未注册 · 点击查看检测"
+                Tx.of("main_home_mode_monitors_unregistered")
             primaryFailure.id == "libxposed_service" ->
-                "框架缺少远程配置能力 · 点击查看检测"
-            else -> "${primaryFailure.title}异常 · 点击查看检测"
+                Tx.of("main_home_mode_no_remote_prefs")
+            else -> Tx.of("main_home_mode_check_failed", primaryFailure.title)
         }
         return HomeStatusPresentation(
             level = HomeStatusLevel.INACTIVE,
-            title = "运行异常",
+            title = Tx.of("main_home_status_error"),
             modeLabel = modeLabel,
-            badgeLabel = "${failedEntries.size} 项异常",
+            badgeLabel = Tx.plural("main_home_badge_failed", failedEntries.size),
             showVersionSubtitle = true,
         )
     }
@@ -643,41 +657,41 @@ internal fun resolveHomeStatusPresentation(
     if (warningEntries.isNotEmpty()) {
         val failedHookCount = runtimeStatus.hookCoverage.failedIds.size
         val modeLabel = when {
-            greezeReady && !pkConnected -> "Greeze 已就绪 • PowerKeeper 未连接"
-            pkConnected && !greezeReady -> "PowerKeeper 已连接 • Greeze 待就绪"
-            failedHookCount > 0 -> "$failedHookCount 个点位安装失败 · 点击查看检测"
+            greezeReady && !pkConnected -> Tx.of("main_home_mode_greeze_only")
+            pkConnected && !greezeReady -> Tx.of("main_home_mode_pk_only")
+            failedHookCount > 0 -> Tx.plural("main_home_mode_hooks_failed", failedHookCount)
             warningEntries.any { it.id == "conflict_env" } ->
-                "检测到潜在冲突模块 · 点击查看检测"
+                Tx.of("main_home_mode_potential_conflict")
             frameworkState.isServiceConnected && frameworkState.missingScopes.isNotEmpty() ->
-                "LSPosed 作用域缺失 ${frameworkState.missingScopes.size} 项 · 点击查看检测"
+                Tx.plural("main_home_mode_scope_missing", frameworkState.missingScopes.size)
             frameworkState.isServiceConnected && frameworkState.staleTargets.isNotEmpty() ->
-                "${frameworkState.staleTargets.size} 个进程待热重载 · 点击查看检测"
+                Tx.plural("main_home_mode_stale", frameworkState.staleTargets.size)
             !runtimeStatus.aurogonReady || !runtimeStatus.dozeReady ->
-                "部分系统服务待捕获 · 点击查看检测"
+                Tx.of("main_home_mode_services_pending")
             warningEntries.any { it.id in setOf("system_server", "powerkeeper", "greeze_service", "hook_coverage") } ->
-                "官方策略链路待确认 · 点击查看检测"
+                Tx.of("main_home_mode_chain_unconfirmed")
             warningEntries.any { it.id == "millet_backend" } ->
-                "Millet 后端状态待确认 · 点击查看检测"
+                Tx.of("main_home_mode_backend_unconfirmed")
             warningEntries.any { it.id == "kernel_freezer" } ->
-                "内核冻结证据待确认 · 点击查看检测"
+                Tx.of("main_home_mode_kernel_unconfirmed")
             warningEntries.any { it.id == "run_env" } ->
-                "系统版本未识别 · 点击查看检测"
-            else -> "${warningEntries.size} 项检测待确认 · 点击查看检测"
+                Tx.of("main_home_mode_rom_unrecognized")
+            else -> Tx.plural("main_home_mode_checks_pending", warningEntries.size)
         }
         return HomeStatusPresentation(
             level = HomeStatusLevel.PARTIAL,
-            title = "部分工作",
+            title = Tx.of("main_home_status_partial"),
             modeLabel = modeLabel,
-            badgeLabel = "${warningEntries.size} 项告警",
+            badgeLabel = Tx.plural("main_home_badge_warnings", warningEntries.size),
             showVersionSubtitle = true,
         )
     }
 
     return HomeStatusPresentation(
         level = HomeStatusLevel.WORKING,
-        title = "工作中",
+        title = Tx.of("main_home_status_working"),
         modeLabel = "Greeze • PowerKeeper",
-        badgeLabel = if (installedHooks > 0) "$installedHooks Hooks" else "已就绪",
+        badgeLabel = if (installedHooks > 0) "$installedHooks Hooks" else Tx.of("main_ready"),
         showVersionSubtitle = true,
     )
 }
@@ -746,7 +760,7 @@ private fun StatusCardMiuix(
                     contentAlignment = Alignment.BottomStart,
                 ) {
                     Text(
-                        text = status.modeLabel,
+                        text = txt(status.modeLabel),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         color = when (status.level) {
@@ -772,7 +786,7 @@ private fun StatusCardMiuix(
                 ) {
                     Column {
                         Text(
-                            text = status.title,
+                            text = txt(status.title),
                             fontSize = 22.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = when (status.level) {
@@ -795,7 +809,7 @@ private fun StatusCardMiuix(
                                 text = if (status.showVersionSubtitle) {
                                     "${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE})"
                                 } else {
-                                    "点击重新检测系统服务连接"
+                                    stringResource(R.string.main_home_tap_to_recheck)
                                 },
                                 modifier = Modifier.weight(1f, fill = false),
                                 fontSize = 12.sp,
@@ -819,7 +833,7 @@ private fun StatusCardMiuix(
                             )
                             Spacer(Modifier.width(6.dp))
                             StatusTagMiuix(
-                                label = status.badgeLabel,
+                                label = txt(status.badgeLabel),
                                 contentColor = when (status.level) {
                                     HomeStatusLevel.WORKING -> when {
                                         isDynamicColor -> colorScheme.onPrimary
@@ -1020,8 +1034,8 @@ private fun SystemInfoCard(
     // 未连接时没有可信框架版本信息；首次运行态检测完成前先显示「检测中...」
     val xposedStatus = when {
         runtimeStatus.binderAlive -> "libxposed API ${runtimeStatus.frameworkApiVersion}"
-        !runtimeChecked -> "检测中..."
-        else -> "未连接"
+        !runtimeChecked -> stringResource(R.string.main_checking)
+        else -> stringResource(R.string.main_not_connected)
     }
 
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -1032,17 +1046,17 @@ private fun SystemInfoCard(
         ) {
             InfoText(
                 icon = ImageVector.vectorResource(R.drawable.ic_xposed),
-                title = "Xposed API 版本",
+                title = stringResource(R.string.main_home_info_xposed_api),
                 content = xposedStatus,
             )
             InfoText(
                 icon = ImageVector.vectorResource(R.drawable.ic_linux),
-                title = "内核版本",
+                title = stringResource(R.string.main_home_info_kernel),
                 content = kernelVer,
             )
             InfoText(
                 icon = MiuixIcons.Symbol.MyDevice,
-                title = "设备型号",
+                title = stringResource(R.string.main_home_info_device),
                 content = deviceDesc,
                 bottomPadding = 0.dp,
             )
@@ -1071,27 +1085,27 @@ private fun CoreServicesStatusCard(
                 icon = XMilletIcons.Snowflake,
                 title = "GreezeManager",
                 content = when {
-                    greezeReady -> "已就绪"
-                    pendingCheck -> "检测中..."
-                    else -> "未就绪"
+                    greezeReady -> stringResource(R.string.main_ready)
+                    pendingCheck -> stringResource(R.string.main_checking)
+                    else -> stringResource(R.string.main_not_ready)
                 },
             )
             InfoText(
                 icon = MiuixIcons.Symbol.Filter,
                 title = "Aurogon",
                 content = when {
-                    aurogonReady -> "已就绪"
-                    pendingCheck -> "检测中..."
-                    else -> "未就绪"
+                    aurogonReady -> stringResource(R.string.main_ready)
+                    pendingCheck -> stringResource(R.string.main_checking)
+                    else -> stringResource(R.string.main_not_ready)
                 },
             )
             InfoText(
                 icon = XMilletIcons.ProcessBolt,
                 title = "PowerKeeper",
                 content = when {
-                    pkConnected -> "已连接"
-                    pendingCheck || isPowerKeeperSettling -> "检测中..."
-                    else -> "未连接"
+                    pkConnected -> stringResource(R.string.main_connected)
+                    pendingCheck || isPowerKeeperSettling -> stringResource(R.string.main_checking)
+                    else -> stringResource(R.string.main_not_connected)
                 },
                 bottomPadding = 0.dp,
             )

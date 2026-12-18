@@ -1,14 +1,16 @@
 package io.github.univers629.millet.ui.model
 
+import io.github.univers629.millet.core.Tx
+
 /** 墓碑统计页里可以单独开关的板块。 */
 enum class TombSection(val id: String, val label: String) {
-    RANK("rank", "应用排行"),
-    NATIVE_RECORDS("native_records", "系统记录"),
-    WAKE_REASONS("wake_reasons", "解冻原因"),
-    TIME_DISTRIBUTION("time_distribution", "解冻时间分布"),
-    DOZE("doze", "深睡归因"),
-    INTERVENTION("intervention", "XMillet 干预"),
-    RECENT("recent", "最近系统记录"),
+    RANK("rank", Tx.of("stats_section_rank")),
+    NATIVE_RECORDS("native_records", Tx.of("stats_section_native_records")),
+    WAKE_REASONS("wake_reasons", Tx.of("stats_section_wake_reasons")),
+    TIME_DISTRIBUTION("time_distribution", Tx.of("stats_section_time_distribution")),
+    DOZE("doze", Tx.of("stats_section_doze")),
+    INTERVENTION("intervention", Tx.of("stats_section_intervention")),
+    RECENT("recent", Tx.of("stats_section_recent")),
     ;
 
     companion object {

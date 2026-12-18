@@ -26,6 +26,7 @@ import io.github.univers629.millet.core.StatsEventKind
 import io.github.univers629.millet.core.StatsRecentEventData
 import io.github.univers629.millet.core.StatsTimeBucket
 import io.github.univers629.millet.core.StatsWindow
+import io.github.univers629.millet.core.Tx
 import io.github.univers629.millet.core.WakeCategory
 import java.io.File
 import java.time.DayOfWeek
@@ -70,7 +71,8 @@ class FreezeStatsEngine(
         const val MAX_DOZE_APPS_PER_SCOPE = 32
         const val MIN_DOZE_SESSION_MS = 30_000L
         const val MIN_DOZE_UID_CPU_MS = 100L
-        const val SOURCE_NOTE_FALLBACK = "本机缺少 dispatchThawEvent，唤醒次数由 thawUid / thawUids 推断"
+        /** UI 侧需经 txt() 解析的 Tx 编码串（旧版纯中文串同样可直接显示）。 */
+        val SOURCE_NOTE_FALLBACK: String = Tx.of("diag_stats_source_note_fallback")
 
         private val WAKE_CATEGORY_COUNT = WakeCategory.entries.size
         private val INTERCEPT_RULE_COUNT = InterceptRule.entries.size
@@ -2060,13 +2062,13 @@ class FreezeStatsEngine(
 
     private fun weekdayLabel(epochDay: Long): String {
         return when (LocalDate.ofEpochDay(epochDay).dayOfWeek) {
-            DayOfWeek.MONDAY -> "周一"
-            DayOfWeek.TUESDAY -> "周二"
-            DayOfWeek.WEDNESDAY -> "周三"
-            DayOfWeek.THURSDAY -> "周四"
-            DayOfWeek.FRIDAY -> "周五"
-            DayOfWeek.SATURDAY -> "周六"
-            DayOfWeek.SUNDAY -> "周日"
+            DayOfWeek.MONDAY -> Tx.of("stats_weekday_mon")
+            DayOfWeek.TUESDAY -> Tx.of("stats_weekday_tue")
+            DayOfWeek.WEDNESDAY -> Tx.of("stats_weekday_wed")
+            DayOfWeek.THURSDAY -> Tx.of("stats_weekday_thu")
+            DayOfWeek.FRIDAY -> Tx.of("stats_weekday_fri")
+            DayOfWeek.SATURDAY -> Tx.of("stats_weekday_sat")
+            DayOfWeek.SUNDAY -> Tx.of("stats_weekday_sun")
             null -> ""
         }
     }

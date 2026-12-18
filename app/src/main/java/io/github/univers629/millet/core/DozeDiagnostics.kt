@@ -87,10 +87,10 @@ object DozeDiagnostics {
             val age = failureAgeMillis(nowMillis) ?: return null
             val minutes = age / 60_000L
             val text = when {
-                minutes < 1L -> "刚刚"
-                minutes < 60L -> "$minutes 分钟前"
-                minutes < 24L * 60L -> "${minutes / 60L} 小时前"
-                else -> "${minutes / (24L * 60L)} 天前"
+                minutes < 1L -> Tx.of("stats_age_just_now")
+                minutes < 60L -> Tx.plural("stats_age_minutes_ago", minutes.toInt())
+                minutes < 24L * 60L -> Tx.plural("stats_age_hours_ago", (minutes / 60L).toInt())
+                else -> Tx.plural("stats_age_days_ago", (minutes / (24L * 60L)).toInt())
             }
             return text
         }

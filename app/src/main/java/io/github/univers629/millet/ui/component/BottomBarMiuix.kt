@@ -15,7 +15,10 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.PagerState
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import io.github.univers629.millet.R
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.fillMaxHeight
 
@@ -151,32 +154,36 @@ fun rememberMainPagerState(
 }
 
 enum class BottomBarDestination(
-    val label: String,
+    @StringRes val labelRes: Int,
     val iconOutline: ImageVector,
     val iconFill: ImageVector,
 ) {
     Home(
-        "主页",
+        R.string.shell_tab_home,
         MiuixIcons.Symbol.Desktop.toImageVector(weight = SymbolWeights.Regular),
         MiuixIcons.Symbol.HomeScreen.toImageVector(weight = SymbolWeights.Max),
     ),
     Processes(
-        "进程列表",
+        R.string.shell_tab_processes,
         MiuixIcons.Symbol.Notes.toImageVector(weight = SymbolWeights.Regular),
         MiuixIcons.Symbol.NotesFill.toImageVector(weight = SymbolWeights.Regular),
     ),
     TombStats(
-        "墓碑统计",
+        R.string.shell_tab_tomb_stats,
         MiuixIcons.Symbol.DigitalStatistics.toImageVector(weight = SymbolWeights.Regular),
         MiuixIcons.Symbol.DigitalStatistics.toImageVector(weight = SymbolWeights.Max),
     ),
     Settings(
-        "设置",
+        R.string.shell_tab_settings,
         MiuixIcons.Symbol.Settings.toImageVector(weight = SymbolWeights.Regular),
         MiuixIcons.Symbol.AppSettings.toImageVector(weight = SymbolWeights.Max),
     );
 
     fun icon(selected: Boolean): ImageVector = if (selected) iconFill else iconOutline
+
+    /** 当前语言下的底栏标签。 */
+    val label: String
+        @Composable get() = stringResource(labelRes)
 
     companion object {
         /**
@@ -262,11 +269,12 @@ fun BoxScope.BottomBarMiuix(
 
         1 -> {
             // 同 miuix example 的 Glass 悬浮底栏：GlassNavigationBar 自带液态玻璃材质、描边、阴影与底部 insets
-            val glassItems = remember(destinations, safeSelectedIndex) {
+            val glassLabels = destinations.map { it.label }
+            val glassItems = remember(destinations, safeSelectedIndex, glassLabels) {
                 destinations.mapIndexed { index, destination ->
                     GlassNavigationItem(
                         icon = destination.icon(safeSelectedIndex == index),
-                        label = destination.label,
+                        label = glassLabels[index],
                     )
                 }
             }
@@ -379,8 +387,8 @@ fun MiuixBasicNavigationRail(
         },
         state = state,
         // 上游内置展开/收起按钮的无障碍文案是英文，这里按界面语言覆盖。
-        expandContentDescription = "展开侧栏",
-        collapseContentDescription = "收起侧栏",
+        expandContentDescription = stringResource(R.string.shell_sidebar_expand),
+        collapseContentDescription = stringResource(R.string.shell_sidebar_collapse),
         color = if (blurBackdrop != null) {
             Color.Transparent
         } else if (containerColor == Color.Unspecified) {

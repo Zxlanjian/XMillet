@@ -214,7 +214,7 @@ class PolicyTemplatesTest {
         assertFalse(PolicyRules.isValid(setOf(PolicyFlag.FORCE_FREEZE, PolicyFlag.DOWNLOAD_PROTECT)))
         assertFalse(PolicyRules.isValid(setOf(PolicyFlag.WHITE), OomProtectLevel.STRONG))
         assertTrue(PolicyRules.isValid(setOf(PolicyFlag.WHITE), OomProtectLevel.OFF))
-        assertEquals("新", forceMessage.badge)
+        assertEquals(Tx.of("policy_tpl_badge_new"), forceMessage.badge)
         assertTrue(PolicyTemplatePresets.ALL.none { "微信" in it.description || "Telegram" in it.description })
     }
 

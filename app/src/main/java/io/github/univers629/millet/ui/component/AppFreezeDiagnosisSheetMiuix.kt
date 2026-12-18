@@ -41,12 +41,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.univers629.millet.R
 import io.github.univers629.millet.core.AppFreezeDiagnosisItem
 import io.github.univers629.millet.core.AppFreezeDiagnosisReport
 import io.github.univers629.millet.core.DiagnosisSeverity
@@ -55,6 +58,7 @@ import io.github.univers629.millet.ui.theme.isInDarkTheme
 import io.github.univers629.millet.ui.util.LazySheetMount
 import io.github.univers629.millet.ui.util.PopupBackdropHolder
 import io.github.univers629.millet.ui.util.SheetHeaderIconButton
+import io.github.univers629.millet.ui.util.txt
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -220,14 +224,14 @@ private fun AppFreezeDiagnosisSheetMounted(
     GlassBottomSheet(
         backdrop = backdrop,
         show = show,
-        title = if (isFrozen) "冻结状态" else "未冻结诊断",
+        title = if (isFrozen) stringResource(R.string.diag_sheet_title_frozen) else stringResource(R.string.diag_sheet_title_diagnosis),
         insideMargin = DpSize(16.dp, 8.dp),
         progressiveBlur = false,
         endAction = {
             SheetHeaderIconButton(
                 progressiveBlur = false,
                 icon = MiuixIcons.Symbol.Close1,
-                contentDescription = "关闭",
+                contentDescription = stringResource(R.string.diag_close),
                 onClick = {
                     onDismiss()
                     dismissState?.invoke()
@@ -280,7 +284,7 @@ private fun AppFreezeDiagnosisSheetMounted(
                     dark = dark,
                 )
                 TextButton(
-                    text = "知道了",
+                    text = stringResource(R.string.diag_got_it),
                     onClick = {
                         onDismiss()
                         dismissState?.invoke()
@@ -305,14 +309,14 @@ private fun AppFreezeDiagnosisSheetMounted(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TextButton(
-                        text = if (running) "诊断中…" else "重新诊断",
+                        text = if (running) stringResource(R.string.diag_running) else stringResource(R.string.diag_rerun),
                         enabled = !running,
                         onClick = { runToken++ },
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(12.dp))
                     TextButton(
-                        text = "完成",
+                        text = stringResource(R.string.diag_done),
                         onClick = {
                             onDismiss()
                             dismissState?.invoke()
@@ -372,13 +376,13 @@ private fun FrozenSimpleSummaryContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = "应用已冻结",
+                        text = stringResource(R.string.diag_frozen_title),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = titleColor,
                     )
                     StatusTagMiuix(
-                        label = "${appProcesses.size} 个进程",
+                        label = pluralStringResource(R.plurals.diag_process_count, appProcesses.size, appProcesses.size),
                         backgroundColor = accentColor.copy(alpha = 0.22f),
                         contentColor = accentColor,
                     )
@@ -390,10 +394,13 @@ private fun FrozenSimpleSummaryContent(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                val kernelText = stringResource(R.string.diag_frozen_meta_kernel, freezerTypes)
+                val memoryText = stringResource(R.string.diag_frozen_meta_memory, totalMem)
+                val allFrozenText = stringResource(R.string.diag_frozen_meta_all_frozen)
                 val metaParts = buildList {
-                    if (freezerTypes.isNotEmpty()) add("内核 $freezerTypes")
-                    if (totalMem.isNotEmpty()) add("占用 $totalMem")
-                    add("全部已采集进程均已冻结，无需诊断")
+                    if (freezerTypes.isNotEmpty()) add(kernelText)
+                    if (totalMem.isNotEmpty()) add(memoryText)
+                    add(allFrozenText)
                 }
                 Text(
                     text = metaParts.joinToString(" · "),
@@ -406,7 +413,7 @@ private fun FrozenSimpleSummaryContent(
     }
 
     Text(
-        text = "包名：$packageName",
+        text = stringResource(R.string.diag_package_name, packageName),
         fontSize = 12.sp,
         color = colorScheme.onSurfaceVariantSummary,
         modifier = Modifier.padding(horizontal = 4.dp),
@@ -475,14 +482,14 @@ private fun DiagnosisStreamHeader(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "正在诊断未冻结原因",
+                            text = stringResource(R.string.diag_header_running),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = colorScheme.onSurface,
                             maxLines = 1,
                         )
                         Text(
-                            text = if (buffering || streamTotal <= 0) "准备中" else "$checkedCount / $streamTotal",
+                            text = if (buffering || streamTotal <= 0) stringResource(R.string.diag_header_preparing) else "$checkedCount / $streamTotal",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colorScheme.primary,
@@ -496,9 +503,9 @@ private fun DiagnosisStreamHeader(
                     )
                     Text(
                         text = if (buffering) {
-                            "正在向 system_server 读取官方 Greeze 与策略状态…"
+                            stringResource(R.string.diag_header_reading)
                         } else {
-                            "正在整理官方拒冻记录与运行态活跃占用明细…"
+                            stringResource(R.string.diag_header_compiling)
                         },
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
@@ -511,11 +518,12 @@ private fun DiagnosisStreamHeader(
             val runningCount = appProcesses.count { it.freezeState == RootHelper.FreezeState.RUNNING }
             val frozenCount = appProcesses.count { it.freezeState == RootHelper.FreezeState.FROZEN }
             val stateLabel = when {
-                !hasScannedProcesses && appProcesses.isEmpty() -> "状态未确认"
-                appProcesses.isEmpty() -> "未运行 / 未确认"
-                runningCount > 0 && frozenCount > 0 -> "部分运行中 ($runningCount/${appProcesses.size})"
-                runningCount > 0 -> "运行中 ($runningCount 个进程)"
-                else -> "冻结状态未确认"
+                !hasScannedProcesses && appProcesses.isEmpty() -> stringResource(R.string.diag_state_unconfirmed)
+                appProcesses.isEmpty() -> stringResource(R.string.diag_state_not_running)
+                runningCount > 0 && frozenCount > 0 ->
+                    stringResource(R.string.diag_state_partial, runningCount, appProcesses.size)
+                runningCount > 0 -> pluralStringResource(R.plurals.diag_state_running, runningCount, runningCount)
+                else -> stringResource(R.string.diag_state_freeze_unconfirmed)
             }
 
             val blockerCount = diagnosisReport?.items?.count { it.severity == DiagnosisSeverity.BLOCKER } ?: 0
@@ -577,11 +585,13 @@ private fun DiagnosisStreamHeader(
                         ) {
                             Text(
                                 text = when {
-                                    diagnosisError != null -> "诊断未能完成"
-                                    diagnosisReport == null -> "未获取到诊断结果"
-                                    blockerCount > 0 -> "发现 $blockerCount 项阻止冻结原因"
-                                    activeCount > 0 -> "发现 $activeCount 项活跃运行占用"
-                                    else -> "未发现明确阻断项"
+                                    diagnosisError != null -> stringResource(R.string.diag_result_failed)
+                                    diagnosisReport == null -> stringResource(R.string.diag_result_none)
+                                    blockerCount > 0 ->
+                                        pluralStringResource(R.plurals.diag_result_blockers, blockerCount, blockerCount)
+                                    activeCount > 0 ->
+                                        pluralStringResource(R.plurals.diag_result_active, activeCount, activeCount)
+                                    else -> stringResource(R.string.diag_result_clear)
                                 },
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
@@ -645,7 +655,7 @@ private fun FixedViewportDiagnosisBody(
             } else if (!running && diagnosisError != null) {
                 item(key = "diagnosis_error") {
                     Text(
-                        text = diagnosisError,
+                        text = txt(diagnosisError),
                         fontSize = 13.sp,
                         lineHeight = 19.sp,
                         color = colorScheme.onSurfaceVariantSummary,
@@ -655,7 +665,7 @@ private fun FixedViewportDiagnosisBody(
             } else if (running && buffering) {
                 item(key = "diagnosis_buffering") {
                     Text(
-                        text = "正在采集系统侧实时状态…",
+                        text = stringResource(R.string.diag_body_collecting),
                         fontSize = 12.sp,
                         color = colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.padding(8.dp),
@@ -677,9 +687,9 @@ private fun DiagnosisItemCard(
         DiagnosisSeverity.INFO -> colorScheme.primary
     }
     val badgeLabel = when (item.severity) {
-        DiagnosisSeverity.BLOCKER -> "阻断"
-        DiagnosisSeverity.ACTIVE -> "活跃"
-        DiagnosisSeverity.INFO -> "说明"
+        DiagnosisSeverity.BLOCKER -> stringResource(R.string.diag_badge_blocker)
+        DiagnosisSeverity.ACTIVE -> stringResource(R.string.diag_badge_active)
+        DiagnosisSeverity.INFO -> stringResource(R.string.diag_badge_info)
     }
     val cardBg = if (dark) {
         colorScheme.surfaceContainerHigh
@@ -706,7 +716,7 @@ private fun DiagnosisItemCard(
                 contentColor = badgeColor,
             )
             Text(
-                text = item.title,
+                text = txt(item.title),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = colorScheme.onSurface,
@@ -714,14 +724,14 @@ private fun DiagnosisItemCard(
             )
         }
         Text(
-            text = item.detail,
+            text = txt(item.detail),
             fontSize = 12.sp,
             lineHeight = 17.sp,
             color = colorScheme.onSurfaceVariantSummary,
         )
         if (!item.suggestion.isNullOrBlank()) {
             Text(
-                text = "建议：${item.suggestion}",
+                text = stringResource(R.string.diag_suggestion, txt(item.suggestion)),
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
                 fontWeight = FontWeight.Medium,

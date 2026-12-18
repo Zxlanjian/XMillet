@@ -1,4 +1,6 @@
 package io.github.univers629.millet.ui.util
+import io.github.univers629.millet.core.Tx
+import io.github.univers629.millet.R
 
 import android.content.Context
 import android.content.Intent
@@ -213,7 +215,7 @@ object AppUpdateController {
                         it.copy(status = AppUpdateStatus.UpToDate, availableRelease = null, dialogVisible = false)
                     }
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(appContext, "当前已是最新版本", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(appContext, appContext.getString(R.string.shell_update_up_to_date), Toast.LENGTH_SHORT).show()
                     }
                 }
 
@@ -221,7 +223,7 @@ object AppUpdateController {
                     Logger.warn("手动检查更新失败: ${result.message}")
                     _uiState.update { it.copy(status = AppUpdateStatus.Failed) }
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(appContext, "检查更新失败，请检查网络连接", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(appContext, appContext.getString(R.string.shell_update_check_failed), Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -255,7 +257,7 @@ object AppUpdateController {
             scope = scope,
             openPage = { url -> openReleasePage(appContext, url) },
             showFailedToast = {
-                Toast.makeText(appContext, "下载失败，可重试或在浏览器打开", Toast.LENGTH_SHORT).show()
+                Toast.makeText(appContext, appContext.getString(R.string.shell_update_download_failed), Toast.LENGTH_SHORT).show()
             },
             downloader = { tagName, asset, onProgress ->
                 downloadVerifiedApk(appContext, tagName, asset, onProgress)
@@ -335,7 +337,7 @@ object AppUpdateController {
                             state.copy(
                                 downloadState = AppUpdateDownloadState.Failed(
                                     tagName = release.tagName,
-                                    message = "下载失败，可重试或在浏览器打开",
+                                    message = Tx.of("shell_update_download_failed"),
                                 ),
                                 pendingAutoInstall = false,
                             )
@@ -381,7 +383,7 @@ object AppUpdateController {
         val expectedSize = release.apkAsset?.sizeBytes ?: 0L
         if (!apkFile.isFile || !apkFile.canRead() || (expectedSize > 0L && apkFile.length() != expectedSize)) {
             _uiState.update { it.copy(downloadState = AppUpdateDownloadState.Idle) }
-            Toast.makeText(context, "安装包缓存已失效，请重新下载", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.shell_update_cache_invalid), Toast.LENGTH_SHORT).show()
             return AppUpdateInstallResult.ApkUnavailable
         }
         val result = launchApkInstaller(context, apkFile)
@@ -391,16 +393,16 @@ object AppUpdateController {
             }
 
             AppUpdateInstallResult.PermissionRequired -> {
-                Toast.makeText(context, "请先允许安装未知应用，返回后再次点击「立即安装」", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.shell_update_allow_unknown_sources), Toast.LENGTH_LONG).show()
             }
 
             AppUpdateInstallResult.ApkUnavailable -> {
                 _uiState.update { it.copy(downloadState = AppUpdateDownloadState.Idle) }
-                Toast.makeText(context, "安装包不可用，请重新下载", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.shell_update_apk_unavailable), Toast.LENGTH_SHORT).show()
             }
 
             AppUpdateInstallResult.Failed -> {
-                Toast.makeText(context, "无法拉起系统安装器，正在打开浏览器发布页", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.shell_update_installer_failed), Toast.LENGTH_SHORT).show()
                 openReleasePage(context, release.htmlUrl)
             }
         }
@@ -416,7 +418,7 @@ object AppUpdateController {
             context.startActivity(intent)
             true
         } catch (_: Throwable) {
-            Toast.makeText(context, "无法打开浏览器", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.shell_open_browser_failed), Toast.LENGTH_SHORT).show()
             false
         }
     }

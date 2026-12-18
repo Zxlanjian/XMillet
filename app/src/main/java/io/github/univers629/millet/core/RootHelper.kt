@@ -106,7 +106,7 @@ object RootHelper {
     enum class KernelFreezer(val label: String) {
         CGROUP_V2("CGroup v2"),
         CGROUP_V1("CGroup v1"),
-        NONE("未提供内核冻结器"),
-        UNKNOWN("未探测")
+        NONE(Tx.of("hookcheck_kernel_freezer_none")),
+        UNKNOWN(Tx.of("hookcheck_kernel_freezer_unknown"))
     }
 }

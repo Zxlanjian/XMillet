@@ -37,12 +37,15 @@ data class DozeLiveState(
         }
 
     /** 一行摘要，例如 `当前 INACTIVE · 阻塞 2（alarm、signal）`。 */
-    fun summarySuffix(): String = buildString {
-        append("当前 ").append(stateName)
-        if (blockingConstraints > 0) {
-            append(" · 阻塞 ").append(blockingConstraints)
-            if (blockerNames.isNotEmpty()) append("（").append(blockerNames.joinToString("、")).append("）")
-        }
+    fun summarySuffix(): String = when {
+        blockingConstraints <= 0 -> Tx.of("stats_doze_live_summary", stateName)
+        blockerNames.isEmpty() -> Tx.plural("stats_doze_live_summary_blocked", blockingConstraints, stateName)
+        else -> Tx.plural(
+            "stats_doze_live_summary_blocked_named",
+            blockingConstraints,
+            stateName,
+            blockerNames.joinToString(", "),
+        )
     }
 
     fun encode(): String = listOf(

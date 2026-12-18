@@ -3,6 +3,7 @@ package io.github.univers629.millet.core
 import io.github.univers629.millet.ipc.HookCoverage
 import io.github.univers629.millet.ipc.PowerKeeperBinderClient
 import io.github.univers629.millet.powerkeeper.PowerKeeperState
+import io.github.univers629.millet.ui.component.HookCheckTokens
 import io.github.univers629.millet.ui.component.HookDiagnosticLevel
 import io.github.univers629.millet.ui.component.buildHookCheckReportText
 import io.github.univers629.millet.ui.component.generateHookDiagnostics
@@ -405,13 +406,13 @@ class DiagnosticsAndBatteryPolicyTest {
 
         val pkEntry = entries.first { it.id == "powerkeeper" }
         assertEquals(HookDiagnosticLevel.PASSED, pkEntry.level)
-        assertTrue(pkEntry.summaryText.contains("OS4"))
+        assertEquals(Tx.of("hookcheck_pk_summary_controller_os4"), pkEntry.summaryText)
         assertTrue(pkEntry.consoleLines.any { it.contains("frozenCtrl=0") && it.contains("ctrlReg=1") })
 
         val covEntry = entries.first { it.id == "hook_coverage" }
         assertEquals(HookDiagnosticLevel.PASSED, covEntry.level)
-        assertTrue(covEntry.consoleLines.any { it.startsWith("系统侧: 29/35") })
-        assertTrue(covEntry.consoleLines.any { it.startsWith("电量侧: 15/28") && it.contains("P23_FROZEN_DECISION") })
+        assertTrue(covEntry.consoleLines.any { it.startsWith("${HookCheckTokens.SYS_SIDE}: 29/35") })
+        assertTrue(covEntry.consoleLines.any { it.startsWith("${HookCheckTokens.PK_SIDE}: 15/28") && it.contains("P23_FROZEN_DECISION") })
 
         val report = buildHookCheckReportText(
             envLines = listOf("XMillet 1.2.4(1240) | 2410DPN6CC | OS4.0.0.10.XPACNXM"),
@@ -421,7 +422,7 @@ class DiagnosticsAndBatteryPolicyTest {
         )
         assertTrue(report.contains("2026-11-23 09:30:00"))
         assertTrue(report.contains("Wire: sys="))
-        assertTrue(report.contains("电量侧: 15/28"))
+        assertTrue(report.contains("${HookCheckTokens.PK_SIDE}: 15/28"))
     }
 
     @Test
@@ -451,60 +452,62 @@ class DiagnosticsAndBatteryPolicyTest {
         val entries = generateHookDiagnostics(runtime)
         val pkEntry = entries.first { it.id == "powerkeeper" }
         assertEquals(HookDiagnosticLevel.WARNING, pkEntry.level)
-        assertTrue(pkEntry.consoleLines.any { it.contains("缺口:") && it.contains("P28_NO_RESTRICT") })
+        assertTrue(pkEntry.consoleLines.any { it.contains("${HookCheckTokens.GAP}:") && it.contains("P28_NO_RESTRICT") })
 
         val covEntry = entries.first { it.id == "hook_coverage" }
         assertEquals(HookDiagnosticLevel.WARNING, covEntry.level)
-        assertTrue(covEntry.consoleLines.any { it.contains("失败目标:") && it.contains("ListAppsManager#dealCloudWhiteList") })
+        assertTrue(covEntry.consoleLines.any { it.contains("${HookCheckTokens.FAILED_TARGETS}:") && it.contains("ListAppsManager#dealCloudWhiteList") })
     }
 
     @Test
     fun parseConsoleDetailRows_formatsCoverageCapabilitiesAndAlertsCleanly() {
+        val tk = HookCheckTokens
         val rows = parseConsoleDetailRows(
             listOf(
-                "系统侧: 29/35 | 门控=S16,S17,S18",
-                "电量侧: 15/28 | 未支持=P6,P23_FROZEN_DECISION | 门控=P4,P29",
-                "握手=已连接 | 能力: millet=0 ctrl=1 frozenCtrl=0 migard=0 | 注册: milletReg=0 ctrlReg=1",
-                "缺口: PowerKeeper 关键策略点位未注册 | 失败=P28_NO_RESTRICT(ActiveStateController#dealNoRestrictApp),P27(GlobalFeatureConfigureHelper#updateGlobalConfigure) | 宿主缺失=P22_KILL_POLICY",
-                "目标进程: android=UP_TO_DATE(v1240), com.miui.powerkeeper=UP_TO_DATE(v1240)",
+                "${tk.SYS_SIDE}: 29/35 | ${tk.GATED}=S16,S17,S18",
+                "${tk.PK_SIDE}: 15/28 | ${tk.UNSUPPORTED}=P6,P23_FROZEN_DECISION | ${tk.GATED}=P4,P29",
+                "${tk.HANDSHAKE}=${tk.CONNECTED} | ${tk.CAPS}: millet=0 ctrl=1 frozenCtrl=0 migard=0 | ${tk.REGISTRATION}: milletReg=0 ctrlReg=1",
+                "${tk.GAP}: ${TxInline.of("hookcheck_gap_pk_policy_unregistered")} | ${tk.FAILED}=P28_NO_RESTRICT(ActiveStateController#dealNoRestrictApp),P27(GlobalFeatureConfigureHelper#updateGlobalConfigure) | ${tk.HOST_MISSING}=P22_KILL_POLICY",
+                "${tk.TARGET_PROCESSES}: android=UP_TO_DATE(v1240), com.miui.powerkeeper=UP_TO_DATE(v1240)",
             )
         )
 
-        assertEquals("系统侧", rows[0].label)
+        assertEquals(tk.SYS_SIDE, rows[0].label)
         assertEquals("29/35", rows[0].value)
         assertFalse(rows[0].isSubRow)
 
-        assertEquals("门控", rows[1].label)
+        assertEquals(tk.GATED, rows[1].label)
         assertEquals("S16, S17, S18", rows[1].value)
         assertTrue(rows[1].isSubRow)
 
-        assertEquals("电量侧", rows[2].label)
+        assertEquals(tk.PK_SIDE, rows[2].label)
         assertEquals("15/28", rows[2].value)
 
-        assertEquals("未支持", rows[3].label)
+        assertEquals(tk.UNSUPPORTED, rows[3].label)
         assertEquals("P6, P23_FROZEN_DECISION", rows[3].value)
         assertTrue(rows[3].isSubRow)
 
-        assertEquals("门控", rows[4].label)
+        assertEquals(tk.GATED, rows[4].label)
         assertEquals("P4, P29", rows[4].value)
 
-        assertEquals("握手", rows[5].label)
-        assertEquals("已连接", rows[5].value)
-        assertEquals("能力", rows[6].label)
+        assertEquals(tk.HANDSHAKE, rows[5].label)
+        assertEquals(tk.CONNECTED, rows[5].value)
+        assertEquals(tk.CAPS, rows[6].label)
         assertTrue(rows[6].value.contains("frozenCtrl") && rows[6].value.contains("ctrl"))
-        assertEquals("注册", rows[7].label)
+        assertEquals(tk.REGISTRATION, rows[7].label)
         assertTrue(rows[7].value.contains("ctrlReg"))
 
-        val gapRow = rows.first { it.label == "缺口" }
+        val gapRow = rows.first { it.label == tk.GAP }
         assertTrue(gapRow.isAlert)
-        val failSubRow = rows.first { it.label == "失败" }
+        assertEquals(TxInline.of("hookcheck_gap_pk_policy_unregistered"), gapRow.value)
+        val failSubRow = rows.first { it.label == tk.FAILED }
         assertTrue(failSubRow.isAlert && failSubRow.isSubRow)
         assertTrue(failSubRow.value.contains("\n"))
-        val missingSubRow = rows.first { it.label == "宿主缺失" }
+        val missingSubRow = rows.first { it.label == tk.HOST_MISSING }
         assertTrue(missingSubRow.isAlert && missingSubRow.isSubRow)
         assertEquals("P22_KILL_POLICY", missingSubRow.value)
 
-        val procRow = rows.first { it.label == "进程" }
+        val procRow = rows.first { it.label == tk.PROCESS }
         assertEquals(
             "android=UP_TO_DATE(v1240)\ncom.miui.powerkeeper=UP_TO_DATE(v1240)",
             procRow.value,

@@ -14,12 +14,17 @@ android {
         applicationId = "io.github.univers629.millet"
         minSdk = 33
         targetSdk = 37
-        versionCode = 1601
+        versionCode = 1602
         versionName = "1.6.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
+    }
+
+    androidResources {
+        // 生成 localeConfig，使应用出现在 Android 13+ 系统「应用语言」设置中（values/ 为英文，另有 zh / fr / de）
+        generateLocaleConfig = true
     }
 
     buildFeatures {

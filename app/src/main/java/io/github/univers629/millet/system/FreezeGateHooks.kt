@@ -268,7 +268,7 @@ object FreezeGateHooks {
             val merged = LogThrottle.acquire("thaw-intercept|${rule.name}|$uid|$reason")
             if (merged >= 0) {
                 Logger.warn(
-                    "--系统[解冻uid]:${rule.label},拒绝[$reason]解冻[$pkg]uid:$uid${LogThrottle.suffix(merged)}"
+                    "--系统[解冻uid]:${rule.name},拒绝[$reason]解冻[$pkg]uid:$uid${LogThrottle.suffix(merged)}"
                 )
             }
         }

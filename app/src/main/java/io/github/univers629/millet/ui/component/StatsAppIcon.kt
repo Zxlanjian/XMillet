@@ -25,11 +25,14 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
+import io.github.univers629.millet.R
 import io.github.univers629.millet.ui.model.AppIconSource
 import io.github.univers629.millet.ui.util.AppIconCache
 import io.github.univers629.millet.ui.util.StatsPackageMember
 import io.github.univers629.millet.ui.util.canStackStatsMemberIcons
+import io.github.univers629.millet.ui.util.txt
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.GridView
 import top.yukonga.miuix.kmp.basic.Icon
@@ -62,8 +65,10 @@ fun StatsAppIcon(
         }
     }
 
+    val resolvedLabel = txt(label)
+    val semanticText = if (shared) stringResource(R.string.stats_icon_shared_uid_desc, resolvedLabel) else resolvedLabel
     val semanticModifier = modifier.clearAndSetSemantics {
-        contentDescription = if (shared) "$label，共享 UID" else label
+        contentDescription = semanticText
     }
 
     // 绝大多数普通应用走无子组合的普通 Box，避免排行展开时批量触发 BoxWithConstraints 布局开销。
@@ -157,7 +162,7 @@ fun StatsAppIcon(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "共",
+                    text = stringResource(R.string.stats_icon_shared_badge),
                     color = colorScheme.onPrimary,
                     fontSize = (extent.value * 0.24f).coerceAtLeast(7f).sp,
                     fontWeight = FontWeight.Bold,

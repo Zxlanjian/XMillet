@@ -1,4 +1,6 @@
 package io.github.univers629.millet.ui
+import io.github.univers629.millet.R
+import androidx.compose.ui.res.stringResource
 
 import android.content.ComponentName
 import android.content.pm.PackageManager
@@ -370,9 +372,9 @@ class MainActivity : ComponentActivity() {
             if (updateNoticeDialog) {
                 MiuixConfirmDialog(
                     show = true,
-                    title = "模块已更新",
-                    message = "检测到 XMillet 模块已更新，请重启系统框架以加载最新 Hook 逻辑。",
-                    confirmText = "知道了",
+                    title = stringResource(R.string.shell_module_updated_title),
+                    message = stringResource(R.string.shell_module_updated_message),
+                    confirmText = stringResource(R.string.shell_got_it),
                     dismissText = null,
                     onConfirm = { PowerKeeperBinderClient.consumeAppUpdateNotice() },
                     onDismiss = { PowerKeeperBinderClient.consumeAppUpdateNotice() }

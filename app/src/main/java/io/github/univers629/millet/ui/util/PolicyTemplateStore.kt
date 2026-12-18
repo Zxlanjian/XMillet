@@ -3,6 +3,7 @@ package io.github.univers629.millet.ui.util
 import android.content.Context
 import android.content.SharedPreferences
 import android.widget.Toast
+import io.github.univers629.millet.R
 import io.github.univers629.millet.core.AppUidUtils
 import io.github.univers629.millet.core.Logger
 import io.github.univers629.millet.core.OomProtectLevel
@@ -283,15 +284,28 @@ object PolicyTemplateApplier {
                 }
                 rollback(context, failedOn, failedOff, appliedFlags)
                 onPolicyChanged()
+                val res = context.resources
                 val message = buildString {
                     if (failedOn.isNotEmpty()) {
-                        append("${failedOn.size} 个应用写入系统省电策略失败，已移出免冻白名单")
+                        append(
+                            res.getQuantityString(
+                                R.plurals.policy_battery_sync_failed_on,
+                                failedOn.size,
+                                failedOn.size,
+                            )
+                        )
                     }
                     if (failedOff.isNotEmpty()) {
-                        if (isNotEmpty()) append("；")
-                        append("${failedOff.size} 个应用恢复系统省电策略失败，已保留免冻白名单")
+                        if (isNotEmpty()) append(context.getString(R.string.policy_list_separator))
+                        append(
+                            res.getQuantityString(
+                                R.plurals.policy_battery_sync_failed_off,
+                                failedOff.size,
+                                failedOff.size,
+                            )
+                        )
                     }
-                    append("（需要模块在线或 Root 授权）")
+                    append(context.getString(R.string.policy_battery_sync_requirement))
                 }
                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             }

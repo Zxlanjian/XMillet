@@ -1,5 +1,7 @@
 package io.github.univers629.millet.ui.model
 
+import io.github.univers629.millet.core.Tx
+
 /**
  * 这条深睡会话是否来自开机事件回填。
  *
@@ -16,14 +18,15 @@ fun DozeSessionUiModel.isBackfilled(): Boolean =
  * 避免把异常电量值误标成回填。
  */
 fun DozeSessionUiModel.batteryLabel(): String = when {
-    chargedDuringSession -> "充电中"
+    chargedDuringSession -> Tx.of("stats_doze_battery_charging")
     startBatteryPct in 0..100 && endBatteryPct in 0..100 -> "$startBatteryPct%→$endBatteryPct%"
-    isBackfilled() -> "开机回填"
-    else -> "电量未知"
+    isBackfilled() -> Tx.of("stats_doze_battery_backfilled")
+    else -> Tx.of("stats_doze_battery_unknown")
 }
 
 /** 会话行右侧完整文本 */
-fun DozeSessionUiModel.summaryLabel(): String = "维护 $maintenanceCount 次 · ${batteryLabel()}"
+fun DozeSessionUiModel.summaryLabel(): String =
+    Tx.plural("stats_doze_session_summary", maintenanceCount, batteryLabel())
 
 /**
  * 列表里的会话是否全部来自开机回填。

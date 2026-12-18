@@ -10,7 +10,9 @@ import io.github.univers629.millet.core.InterceptRule
 import io.github.univers629.millet.core.StatsEventKind
 import io.github.univers629.millet.core.StatsTimeBucket
 import io.github.univers629.millet.core.StatsWindow
+import io.github.univers629.millet.core.Tx
 import io.github.univers629.millet.core.WakeCategory
+import io.github.univers629.millet.R
 import io.github.univers629.millet.ipc.MilletIpcContract
 import io.github.univers629.millet.ipc.PowerKeeperBinderClient
 import io.github.univers629.millet.ui.model.AppFreezeStats
@@ -24,6 +26,7 @@ import io.github.univers629.millet.ui.model.StatsRecentEvent
 import io.github.univers629.millet.ui.util.StatsPackageMember
 import io.github.univers629.millet.ui.util.sortedStatsMemberPackages
 import io.github.univers629.millet.ui.util.statsGroupLabel
+import io.github.univers629.millet.ui.util.txt
 import java.util.Locale
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineDispatcher
@@ -111,6 +114,7 @@ object FreezeStatsRepository {
     private val labelCache = LruCache<String, Triple<String, AppIconSource?, Boolean>>(512)
 
     private fun resolvePackage(
+        context: Context,
         pm: PackageManager,
         uid: Int,
         rawPkg: String,
@@ -133,10 +137,10 @@ object FreezeStatsRepository {
                 }
                 StatsPackageMember(pkg, cached.first, cached.second, cached.third)
             }
-            val label = statsGroupLabel(members)
+            val label = context.txt(statsGroupLabel(members))
             return ResolvedAppMeta(
                 packageName = "uid:$uid",
-                label = if (userId > 0 && !isDualApp) "$label (用户$userId)" else label,
+                label = if (userId > 0 && !isDualApp) context.getString(R.string.stats_app_label_user, label, userId) else label,
                 iconSource = null,
                 isSystem = members.all { it.isSystem },
                 isDualApp = isDualApp,
@@ -151,9 +155,9 @@ object FreezeStatsRepository {
         }
         if (effectivePkg.isEmpty()) {
             val fallbackLabel = when {
-                appId in 90_000..99_999 -> "沙盒进程 · $uid"
+                appId in 90_000..99_999 -> context.getString(R.string.stats_app_label_sandbox, uid)
                 uid >= 0 -> "UID $uid"
-                else -> "未知应用"
+                else -> context.getString(R.string.stats_app_label_unknown)
             }
             return ResolvedAppMeta(
                 packageName = "uid:$uid",
@@ -164,7 +168,7 @@ object FreezeStatsRepository {
             )
         }
         labelCache.get(effectivePkg)?.let { (baseLabel, iconSrc, isSys) ->
-            val finalLabel = if (userId > 0 && !isDualApp) "$baseLabel (用户$userId)" else baseLabel
+            val finalLabel = if (userId > 0 && !isDualApp) context.getString(R.string.stats_app_label_user, baseLabel, userId) else baseLabel
             return ResolvedAppMeta(effectivePkg, finalLabel, iconSrc, isSys, isDualApp)
         }
         val info = runCatching { pm.getApplicationInfo(effectivePkg, 0) }.getOrNull()
@@ -173,7 +177,7 @@ object FreezeStatsRepository {
         val isSys = info != null && (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0
         val iconSrc = AppIconSource.fromOrNull(info)
         labelCache.put(effectivePkg, Triple(baseLabel, iconSrc, isSys))
-        val finalLabel = if (userId > 0 && !isDualApp) "$baseLabel (用户$userId)" else baseLabel
+        val finalLabel = if (userId > 0 && !isDualApp) context.getString(R.string.stats_app_label_user, baseLabel, userId) else baseLabel
         return ResolvedAppMeta(effectivePkg, finalLabel, iconSrc, isSys, isDualApp)
     }
 
@@ -191,7 +195,7 @@ object FreezeStatsRepository {
         )
         val metadata = HashMap<Int, ResolvedAppMeta>()
         fun metaFor(uid: Int, pkg: String): ResolvedAppMeta = metadata.getOrPut(uid) {
-            resolvePackage(pm, uid, pkg, packagesByUid[uid])
+            resolvePackage(context, pm, uid, pkg, packagesByUid[uid])
         }
         return FreezeStatsSnapshot(
             window = raw.window,
@@ -310,7 +314,7 @@ object FreezeStatsRepository {
         }
         val metadata = HashMap<Int, ResolvedAppMeta>()
         fun metaFor(uid: Int, pkg: String): ResolvedAppMeta = metadata.getOrPut(uid) {
-            resolvePackage(pm, uid, pkg, packagesByUid[uid])
+            resolvePackage(context, pm, uid, pkg, packagesByUid[uid])
         }
         return snapshot.copy(
             apps = snapshot.apps.map { a ->
@@ -426,8 +430,8 @@ private object FreezeStatsSampleData {
                     screenOffWakes = if (night) rnd.nextInt(3, 18) else rnd.nextInt(0, 10),
                 )
             }
-            StatsWindow.WEEK -> listOf("一", "二", "三", "四", "五", "六", "日").map {
-                StatsTimeBucket("周$it", rnd.nextInt(150, 420), rnd.nextInt(40, 160))
+            StatsWindow.WEEK -> listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun").map {
+                StatsTimeBucket(Tx.of("stats_weekday_$it"), rnd.nextInt(150, 420), rnd.nextInt(40, 160))
             }
             StatsWindow.BOOT -> emptyList()
         }

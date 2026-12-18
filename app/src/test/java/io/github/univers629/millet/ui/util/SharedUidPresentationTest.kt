@@ -1,5 +1,6 @@
 package io.github.univers629.millet.ui.util
 
+import io.github.univers629.millet.core.Tx
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -18,7 +19,7 @@ class SharedUidPresentationTest {
     fun `missing membership stays unknown`() {
         assertTrue(sortedStatsMemberPackages(null).isEmpty())
         assertTrue(sortedStatsMemberPackages(listOf("", " ")).isEmpty())
-        assertEquals("共享应用", statsGroupLabel(emptyList()))
+        assertEquals(Tx.of("main_shared_app"), statsGroupLabel(emptyList()))
     }
 
     @Test
@@ -38,7 +39,7 @@ class SharedUidPresentationTest {
             StatsPackageMember("second.app", "应用二"),
             StatsPackageMember("third.app", "应用三"),
         )
-        assertEquals("应用一 + 应用二 等3个应用", statsGroupLabel(members))
+        assertEquals(Tx.plural("main_shared_group_more", 3, "应用一 + 应用二"), statsGroupLabel(members))
         assertEquals(3, members.size)
     }
 

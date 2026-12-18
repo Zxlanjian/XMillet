@@ -85,216 +85,79 @@ object AppFreezeDiagnosisCodec {
 
     /**
      * 将官方拒冻原因字符串转为人类可读的「标题 + 解释 + 严重度」。
+     *
+     * 标题与解释均为 [Tx] 编码串（`diag_official_<id>_title` / `_detail`），由 UI 侧按当前语言解析；
+     * 本函数运行在 system_server，禁止直接引用资源 ID。
      */
     fun translateOfficialReason(raw: String): Triple<String, String, DiagnosisSeverity> {
         val normalized = raw.trim()
-        return when (normalized.lowercase()) {
-            "no_restrict_app" -> Triple(
-                "系统省电策略为无限制 (NO_RESTRICT_APP)",
-                "应用在系统省电设置中被标记为「无限制」或处于临时白名单，官方冻结流程会直接跳过。",
-                DiagnosisSeverity.BLOCKER,
-            )
-            "cloudwhite" -> Triple(
-                "命中官方云墓碑白名单 (cloudwhite)",
-                "应用位于小米官方云控免冻名单内，系统默认跳过冻结。",
-                DiagnosisSeverity.BLOCKER,
-            )
-            "whiteapp" -> Triple(
-                "命中官方免冻白名单 (whiteapp)",
-                "应用位于系统或模块同步的免冻白名单中。",
-                DiagnosisSeverity.BLOCKER,
-            )
-            "brightwhite", "brightwhite_app" -> Triple(
-                "命中亮屏白名单 (brightwhite)",
-                "亮屏期间系统对该应用放宽冻结，熄屏后将恢复正常冻结。",
-                DiagnosisSeverity.ACTIVE,
-            )
-            "active audio", "audio_app" -> Triple(
-                "正在使用音频焦点 (AUDIO)",
-                "检测到应用正在播放或录制音频（含短时切歌宽限期），系统暂不冻结。",
-                DiagnosisSeverity.ACTIVE,
-            )
-            "active gps", "gps_app" -> Triple(
-                "正在使用定位服务 (GPS)",
-                "应用当前持有活跃定位请求，系统暂不冻结以防导航断流。",
-                DiagnosisSeverity.ACTIVE,
-            )
-            "download_app", "dlpkg" -> Triple(
-                "正在后台下载 (DOWNLOAD)",
-                "官方下载感知器检测到活跃网络下载或下载通知，暂缓冻结。",
-                DiagnosisSeverity.ACTIVE,
-            )
-            "dynamic_island" -> Triple(
-                "存在超级岛 / 焦点通知 (DYNAMIC_ISLAND)",
-                "应用当前在超级岛或焦点通知中展示实时状态，系统暂不冻结。",
-                DiagnosisSeverity.ACTIVE,
-            )
-            "window_overlay" -> Triple(
-                "存在悬浮窗 (WINDOW_OVERLAY)",
-                "应用当前显示悬浮窗或覆盖层窗口，系统跳过冻结。",
-                DiagnosisSeverity.ACTIVE,
-            )
-            "visible_app", "top_app" -> Triple(
-                "应用当前可见或位于前台 ($normalized)",
-                "应用处于顶层前台或窗口可见状态，退到后台后才会进入冻结评估。",
-                DiagnosisSeverity.ACTIVE,
-            )
-            "mutiwindow_app" -> Triple(
-                "处于分屏或小窗模式 (MUTIWINDOW)",
-                "应用处于多窗口模式，退出小窗/分屏后才会冻结。",
-                DiagnosisSeverity.ACTIVE,
-            )
-            "fgservice", "foreground_service_app", "fgservice_sys", "sys_fgservice" -> Triple(
-                "存在活跃前台服务 ($normalized)",
-                "应用当前运行着前台服务，系统暂缓或跳过冻结。",
-                DiagnosisSeverity.ACTIVE,
-            )
-            "fg_connection_app", "fg_perceptible" -> Triple(
-                "与前台应用存在绑定关联 ($normalized)",
-                "当前前台应用正通过 Binder / Service 与该应用通信，系统暂不冻结。",
-                DiagnosisSeverity.ACTIVE,
-            )
-            "vpn_app" -> Triple(
-                "正在提供 VPN 通道 (VPN)",
-                "应用当前作为活跃 VPN 服务运行，系统跳过冻结。",
-                DiagnosisSeverity.BLOCKER,
-            )
-            "bluetooth_app", "bluetooth" -> Triple(
-                "正在使用蓝牙连接 (BLUETOOTH)",
-                "应用当前与蓝牙设备保持活跃连接，系统暂缓冻结。",
-                DiagnosisSeverity.ACTIVE,
-            )
-            "camera_app" -> Triple(
-                "正在使用相机 (CAMERA)",
-                "应用当前占用相机设备，系统跳过冻结。",
-                DiagnosisSeverity.ACTIVE,
-            )
-            "ime_app", "sys_ime_screenon" -> Triple(
-                "当前输入法保护 ($normalized)",
-                "应用为系统输入法，为避免输入卡顿系统跳过冻结。",
-                DiagnosisSeverity.BLOCKER,
-            )
-            "widget_app", "romote_view_app" -> Triple(
-                "桌面小组件 / 远程视图保护 ($normalized)",
-                "系统识别到该应用关联桌面小组件或远程视图，亮屏期可能暂缓冻结。",
-                DiagnosisSeverity.ACTIVE,
-            )
-            "wallpaper" -> Triple(
-                "当前壁纸应用 (wallpaper)",
-                "应用正在提供系统动态壁纸服务，系统跳过冻结。",
-                DiagnosisSeverity.BLOCKER,
-            )
-            "accessibility" -> Triple(
-                "已启用无障碍服务 (accessibility)",
-                "应用正在运行无障碍服务，系统与模块均自动免冻。",
-                DiagnosisSeverity.BLOCKER,
-            )
-            "deviceowner" -> Triple(
-                "设备管理员 / DeviceOwner",
-                "应用拥有设备所有者权限，系统默认免冻。",
-                DiagnosisSeverity.BLOCKER,
-            )
-            "importantapp", "holdon" -> Triple(
-                "系统标记为重要/保活应用 ($normalized)",
-                "应用处于系统任务锁定或重要进程保护名单中。",
-                DiagnosisSeverity.BLOCKER,
-            )
-            "systemapp" -> Triple(
-                "系统核心应用免冻 (systemapp)",
-                "该系统应用不在官方可冻结管控列表内。",
-                DiagnosisSeverity.BLOCKER,
-            )
-            "systemblack", "sysblack_plugged" -> Triple(
-                "充电期系统保护名单 ($normalized)",
-                "充电期间系统放宽该类应用的冻结限制。",
-                DiagnosisSeverity.ACTIVE,
-            )
-            "googleapp" -> Triple(
-                "国际版 Google 服务豁免 (googleapp)",
-                "系统策略对 Google 核心服务免冻。",
-                DiagnosisSeverity.BLOCKER,
-            )
-            "virtual_display_app", "carwith_cast" -> Triple(
-                "投屏 / 虚拟显示或车联活跃 ($normalized)",
-                "应用正在使用虚拟显示或 CarWith 投屏，系统暂不冻结。",
-                DiagnosisSeverity.ACTIVE,
-            )
-            "backup_app" -> Triple(
-                "正在执行系统备份 / 换机 (BACKUP)",
-                "系统检测到备份或换机任务进行中，暂缓冻结。",
-                DiagnosisSeverity.ACTIVE,
-            )
-            "tts_app" -> Triple(
-                "正在使用语音播报 (TTS)",
-                "应用正通过文本转语音服务播放音频，暂缓冻结。",
-                DiagnosisSeverity.ACTIVE,
-            )
-            "no_icon_app" -> Triple(
-                "无桌面图标组件豁免 (NO_ICON_APP)",
-                "系统默认跳过无启动图标的后台服务型应用。",
-                DiagnosisSeverity.BLOCKER,
-            )
-            "bind_systemui_app" -> Triple(
-                "与系统界面绑定 (BIND_SYSTEMUI)",
-                "应用正与 SystemUI 保持绑定，暂缓冻结。",
-                DiagnosisSeverity.ACTIVE,
-            )
-            "broadcast_launch_app" -> Triple(
-                "广播拉起宽限期 (BROADCAST_LAUNCH)",
-                "应用刚因广播被拉起，处于短暂宽限窗口。",
-                DiagnosisSeverity.ACTIVE,
-            )
-            "vibrator_app" -> Triple(
-                "正在使用振动反馈 (VIBRATOR)",
-                "应用当前持有活跃振动器请求，系统暂缓冻结。",
-                DiagnosisSeverity.ACTIVE,
-            )
-            "valid_app" -> Triple(
-                "系统有效活跃保护 (VALID_APP)",
-                "应用处于系统判定有效活跃期内，暂不冻结。",
-                DiagnosisSeverity.ACTIVE,
-            )
-            "controller_app" -> Triple(
-                "媒体或控制会话活跃 (CONTROLLER_APP)",
-                "应用存在活跃媒体控制或系统控制器会话，系统暂缓冻结。",
-                DiagnosisSeverity.ACTIVE,
-            )
-            "zygote_app" -> Triple(
-                "系统孵化进程保护 (ZYGOTE_APP)",
-                "进程关联系统孵化/预加载上下文，官方过滤层跳过冻结。",
-                DiagnosisSeverity.BLOCKER,
-            )
-            "instrumentation_app" -> Triple(
-                "自动化测试 / 调试保护 (INSTRUMENTATION)",
-                "应用当前挂载了 Instrumentation 调试或自动化测试进程，系统跳过冻结。",
-                DiagnosisSeverity.BLOCKER,
-            )
-            "app_function" -> Triple(
-                "正在执行应用功能回调 (APP_FUNCTION)",
-                "应用当前正在响应系统 AppFunction 能力调用，完成后恢复冻结。",
-                DiagnosisSeverity.ACTIVE,
-            )
-            "freeze_able" -> Triple(
-                "官方上次评估允许冻结 (freeze_able)",
-                "官方策略层已放行，可能正在等待冷却时间或下一次冻结调度。",
-                DiagnosisSeverity.INFO,
-            )
-            else -> Triple(
-                "官方拒冻码：$normalized",
-                "官方 Greeze / PolicyMaker 最近一次拒绝冻结该应用时返回了原因码 $normalized。",
-                DiagnosisSeverity.ACTIVE,
-            )
+        val b = DiagnosisSeverity.BLOCKER
+        val a = DiagnosisSeverity.ACTIVE
+        // id, severity, 标题是否带原始原因码参数
+        val (id, severity, titleArg) = when (normalized.lowercase()) {
+            "no_restrict_app" -> Triple("no_restrict", b, false)
+            "cloudwhite" -> Triple("cloudwhite", b, false)
+            "whiteapp" -> Triple("whiteapp", b, false)
+            "brightwhite", "brightwhite_app" -> Triple("brightwhite", a, false)
+            "active audio", "audio_app" -> Triple("audio", a, false)
+            "active gps", "gps_app" -> Triple("gps", a, false)
+            "download_app", "dlpkg" -> Triple("download", a, false)
+            "dynamic_island" -> Triple("dynamic_island", a, false)
+            "window_overlay" -> Triple("window_overlay", a, false)
+            "visible_app", "top_app" -> Triple("visible", a, true)
+            "mutiwindow_app" -> Triple("multiwindow", a, false)
+            "fgservice", "foreground_service_app", "fgservice_sys", "sys_fgservice" -> Triple("fgservice", a, true)
+            "fg_connection_app", "fg_perceptible" -> Triple("fg_connection", a, true)
+            "vpn_app" -> Triple("vpn", b, false)
+            "bluetooth_app", "bluetooth" -> Triple("bluetooth", a, false)
+            "camera_app" -> Triple("camera", a, false)
+            "ime_app", "sys_ime_screenon" -> Triple("ime", b, true)
+            "widget_app", "romote_view_app" -> Triple("widget", a, true)
+            "wallpaper" -> Triple("wallpaper", b, false)
+            "accessibility" -> Triple("accessibility", b, false)
+            "deviceowner" -> Triple("deviceowner", b, false)
+            "importantapp", "holdon" -> Triple("important", b, true)
+            "systemapp" -> Triple("systemapp", b, false)
+            "systemblack", "sysblack_plugged" -> Triple("systemblack", a, true)
+            "googleapp" -> Triple("googleapp", b, false)
+            "virtual_display_app", "carwith_cast" -> Triple("virtual_display", a, true)
+            "backup_app" -> Triple("backup", a, false)
+            "tts_app" -> Triple("tts", a, false)
+            "no_icon_app" -> Triple("no_icon", b, false)
+            "bind_systemui_app" -> Triple("bind_systemui", a, false)
+            "broadcast_launch_app" -> Triple("broadcast_launch", a, false)
+            "vibrator_app" -> Triple("vibrator", a, false)
+            "valid_app" -> Triple("valid", a, false)
+            "controller_app" -> Triple("controller", a, false)
+            "zygote_app" -> Triple("zygote", b, false)
+            "instrumentation_app" -> Triple("instrumentation", b, false)
+            "app_function" -> Triple("app_function", a, false)
+            "freeze_able" -> Triple("freeze_able", DiagnosisSeverity.INFO, false)
+            else -> {
+                return Triple(
+                    Tx.of("diag_official_unknown_title", normalized),
+                    Tx.of("diag_official_unknown_detail", normalized),
+                    DiagnosisSeverity.ACTIVE,
+                )
+            }
         }
+        val title = if (titleArg) {
+            Tx.of("diag_official_${id}_title", normalized)
+        } else {
+            Tx.of("diag_official_${id}_title")
+        }
+        return Triple(title, Tx.of("diag_official_${id}_detail"), severity)
     }
 
+    /** 相对时间（[Tx] 编码，UI 侧解析）；[ageMs] < 0 时返回空串。 */
     fun formatAge(ageMs: Long): String {
         if (ageMs < 0L) return ""
         val sec = ageMs / 1_000L
         return when {
-            sec < 5L -> "刚刚"
-            sec < 60L -> "${sec}秒前"
-            sec < 3_600L -> "${sec / 60L}分钟前"
-            else -> "${sec / 3_600L}小时前"
+            sec < 5L -> Tx.of("diag_age_just_now")
+            sec < 60L -> Tx.plural("diag_age_seconds_ago", sec.toInt())
+            sec < 3_600L -> Tx.plural("diag_age_minutes_ago", (sec / 60L).toInt())
+            else -> Tx.plural("diag_age_hours_ago", (sec / 3_600L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
         }
     }
 
@@ -360,6 +223,7 @@ object AppFreezeDiagnosisCodec {
         )
     }
 
+    // 只裁剪普通空白：Kotlin 默认 trim() 会把 U+001C..U+001F 视为空白，从而吃掉 Tx 编码的参数分隔符。
     private fun sanitize(input: String): String =
-        input.replace('|', '/').replace('\n', ' ').replace('\r', ' ').trim()
+        input.replace('|', '/').replace('\n', ' ').replace('\r', ' ').trim { it == ' ' || it == '\t' }
 }

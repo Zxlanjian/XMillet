@@ -48,10 +48,10 @@ class DozeDiagnosticsTest {
             failureDetail = "拒绝"
         )
 
-        assertEquals("刚刚", snapshot.failureAgeText(1_030_000L))
-        assertEquals("5 分钟前", snapshot.failureAgeText(1_300_000L))
-        assertEquals("2 小时前", snapshot.failureAgeText(1_000_000L + 2 * 60 * 60 * 1000L))
-        assertEquals("1 天前", snapshot.failureAgeText(1_000_000L + 25 * 60 * 60 * 1000L))
+        assertEquals(Tx.of("stats_age_just_now"), snapshot.failureAgeText(1_030_000L))
+        assertEquals(Tx.plural("stats_age_minutes_ago", 5), snapshot.failureAgeText(1_300_000L))
+        assertEquals(Tx.plural("stats_age_hours_ago", 2), snapshot.failureAgeText(1_000_000L + 2 * 60 * 60 * 1000L))
+        assertEquals(Tx.plural("stats_age_days_ago", 1), snapshot.failureAgeText(1_000_000L + 25 * 60 * 60 * 1000L))
         assertNull(DozeDiagnostics.Snapshot(0L, 0L, 0L, "").failureAgeText(5_000L))
     }
 

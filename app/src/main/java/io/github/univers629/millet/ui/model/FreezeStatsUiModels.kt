@@ -7,6 +7,7 @@ import io.github.univers629.millet.core.StatsEventKind
 import io.github.univers629.millet.core.StatsEventOrigin
 import io.github.univers629.millet.core.StatsTimeBucket
 import io.github.univers629.millet.core.StatsWindow
+import io.github.univers629.millet.core.Tx
 import io.github.univers629.millet.core.WakeCategory
 import io.github.univers629.millet.ui.util.StatsPackageMember
 
@@ -131,11 +132,11 @@ data class FreezeStatsSnapshot(
 }
 
 internal fun originLabel(origin: StatsEventOrigin): String = when (origin) {
-    StatsEventOrigin.UNKNOWN -> "来源未确认"
-    StatsEventOrigin.NATIVE -> "系统记录"
-    StatsEventOrigin.MODULE -> "模块操作"
-    StatsEventOrigin.LAUNCH_MODE -> "系统调度"
-    StatsEventOrigin.SNAPSHOT -> "状态对照"
+    StatsEventOrigin.UNKNOWN -> Tx.of("stats_origin_unknown")
+    StatsEventOrigin.NATIVE -> Tx.of("stats_origin_native")
+    StatsEventOrigin.MODULE -> Tx.of("stats_origin_module")
+    StatsEventOrigin.LAUNCH_MODE -> Tx.of("stats_origin_launch_mode")
+    StatsEventOrigin.SNAPSHOT -> Tx.of("stats_origin_snapshot")
 }
 
 sealed interface StatsLoadState {
@@ -150,8 +151,8 @@ sealed interface StatsLoadState {
 }
 
 internal enum class RankMode(val label: String) {
-    WAKE("后台唤醒"),
-    FROZEN("冻结时间"),
-    INTERCEPT("拦截最多"),
-    SYSTEM_RECORDS("系统记录"),
+    WAKE(Tx.of("stats_rank_mode_wake")),
+    FROZEN(Tx.of("stats_rank_mode_frozen")),
+    INTERCEPT(Tx.of("stats_rank_mode_intercept")),
+    SYSTEM_RECORDS(Tx.of("stats_rank_mode_system_records")),
 }

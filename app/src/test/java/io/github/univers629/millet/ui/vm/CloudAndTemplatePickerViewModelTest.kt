@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
+import io.github.univers629.millet.core.Tx
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -165,12 +166,12 @@ class CloudAndTemplatePickerViewModelTest {
         val openState = vm.pickerUiState.value
         assertFalse(openState.isLoading)
         assertEquals(listOf("com.tencent.mm"), openState.candidates.map { it.app.packageName })
-        assertEquals("未配置", openState.candidates.first().stateLabel)
+        assertEquals(Tx.of("policy_describe_none"), openState.candidates.first().stateLabel)
 
         // Configuring MESSAGE on WeChat updates its preformatted label off main thread
         policyRepo.toggleAppPolicy("com.tencent.mm", 10123, PolicyFlag.MESSAGE, true)
         testScheduler.advanceUntilIdle()
-        assertTrue(vm.pickerUiState.value.candidates.first().stateLabel.startsWith("当前："))
+        assertTrue(Tx.parse(vm.pickerUiState.value.candidates.first().stateLabel)?.name?.startsWith("policy_state_current") == true)
 
         // Including system apps reveals Gallery
         vm.togglePickerIncludeSystem()

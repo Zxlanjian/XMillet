@@ -21,9 +21,30 @@ enum class ConflictSeverity {
  * 冲突来源分类。
  */
 enum class ConflictCategory(val label: String) {
-    PROPERTY("系统属性"),
-    ROOT_MODULE("Root 模块"),
-    APP_PACKAGE("第三方模块"),
+    PROPERTY(Tx.of("hookcheck_conflict_cat_property")),
+    ROOT_MODULE(Tx.of("hookcheck_conflict_cat_root_module")),
+    APP_PACKAGE(Tx.of("hookcheck_conflict_cat_app_package")),
+}
+
+/**
+ * 检测页内部使用的「富文本」内联 [Tx] 片段。
+ *
+ * [Tx] 编码只能表示整串文案（且只支持一层嵌套），而检测明细行需要把多个可翻译片段与技术字段
+ * 拼接成一行再按 ` | `、`=`、`:` 结构解析。这里把一个 Tx 编码串包在 [OPEN]/[CLOSE] 控制字符之间，
+ * 可以出现在普通字符串任意位置；界面侧（`HookCheckSheetMiuix.resolveRichText`）逐个替换为当前语言文案。
+ * 内联片段的参数不得包含 ` | `、[OPEN] 或 [CLOSE]。
+ */
+internal object TxInline {
+    const val OPEN: Char = '\u0003'
+    const val CLOSE: Char = '\u0004'
+    val TOKEN_REGEX: Regex = Regex("\u0003([^\u0004]*)\u0004")
+
+    /** 把整串 [Tx] 编码包成内联片段；普通字符串或已含内联片段的字符串原样返回。 */
+    fun wrap(s: String): String = if (Tx.isEncoded(s)) "$OPEN$s$CLOSE" else s
+
+    fun of(name: String, vararg args: Any?): String = wrap(Tx.of(name, *args))
+
+    fun plural(name: String, count: Int, vararg args: Any?): String = wrap(Tx.plural(name, count, *args))
 }
 
 /**
@@ -85,11 +106,11 @@ object ConflictEnvironmentDetector {
 
     /** 会直接关闭官方 Greeze / Millet 冻结链路的系统属性清单。 */
     internal val MILLET_DISABLE_PROPERTIES: List<Pair<String, String>> = listOf(
-        "persist.sys.gz.enable" to "官方 Greeze 总开关已关闭",
-        "persist.sys.powmillet.enable" to "官方 PowerMillet 后台省电冻结已关闭",
-        "persist.sys.brightmillet.enable" to "官方亮屏 Millet 冻结已关闭",
-        "persist.sys.greeze.freezebinder" to "官方 Greeze Binder 冻结已关闭",
-        "persist.sys.millet.enable" to "官方 Millet 开关已关闭",
+        "persist.sys.gz.enable" to Tx.of("hookcheck_conflict_prop_gz"),
+        "persist.sys.powmillet.enable" to Tx.of("hookcheck_conflict_prop_powmillet"),
+        "persist.sys.brightmillet.enable" to Tx.of("hookcheck_conflict_prop_brightmillet"),
+        "persist.sys.greeze.freezebinder" to Tx.of("hookcheck_conflict_prop_freezebinder"),
+        "persist.sys.millet.enable" to Tx.of("hookcheck_conflict_prop_millet"),
     )
 
     internal const val PROP_MILLET_HANDSHAKE = "persist.sys.millet.handshake"
@@ -117,63 +138,63 @@ object ConflictEnvironmentDetector {
             displayName = "CFreezer",
             severity = ConflictSeverity.WARNING,
             isLsposedModule = true,
-            detail = "第三方独立墓碑（直接操作 cgroup 冻结），同时启用会与官方 Millet 争抢进程冻结权",
-            suggestion = "使用 XMillet 时请在 LSPosed 中停用 CFreezer 并卸载其附加模块",
+            detail = Tx.of("hookcheck_conflict_cfreezer_detail"),
+            suggestion = Tx.of("hookcheck_conflict_cfreezer_suggestion"),
         ),
         KnownAppRule(
             packageName = "nep.timeline.cirno",
             displayName = "Cirno",
             severity = ConflictSeverity.WARNING,
             isLsposedModule = true,
-            detail = "第三方独立墓碑（直接写入 cgroup.freeze），同时启用会与官方 Millet 争抢进程冻结权",
-            suggestion = "使用 XMillet 时请在 LSPosed 中停用 Cirno 并确认未残留墓碑附加模块",
+            detail = Tx.of("hookcheck_conflict_cirno_detail"),
+            suggestion = Tx.of("hookcheck_conflict_cirno_suggestion"),
         ),
         KnownAppRule(
             packageName = "cn.myflv.noactive",
             displayName = "NoActive",
             severity = ConflictSeverity.WARNING,
             isLsposedModule = true,
-            detail = "第三方独立墓碑（通过 GreezeHook 接管并自行冻结进程），与官方 Millet 互斥",
-            suggestion = "使用 XMillet 时请在 LSPosed 中停用 NoActive 并检查是否残留墓碑附加模块",
+            detail = Tx.of("hookcheck_conflict_noactive_detail"),
+            suggestion = Tx.of("hookcheck_conflict_noactive_suggestion"),
         ),
         KnownAppRule(
             packageName = "io.github.jark006.freezeit",
-            displayName = "Freezeit (冻它)",
+            displayName = Tx.of("hookcheck_conflict_freezeit_name"),
             severity = ConflictSeverity.WARNING,
             isLsposedModule = false,
-            detail = "第三方独立墓碑控制端，与其底层冻结守护进程共用时会禁用并替代官方 Millet",
-            suggestion = "使用 XMillet 时建议停用或卸载 Freezeit 及其 Root 模块",
+            detail = Tx.of("hookcheck_conflict_freezeit_detail"),
+            suggestion = Tx.of("hookcheck_conflict_freezeit_suggestion"),
         ),
     )
 
     private val KNOWN_ROOT_MODULES: List<KnownRootModuleRule> = listOf(
         KnownRootModuleRule(
             idLower = "lib_tombstone",
-            displayName = "墓碑附加模块 (lib_tombstone)",
+            displayName = Tx.of("hookcheck_conflict_lib_tombstone_name"),
             severity = ConflictSeverity.CRITICAL,
-            detail = "开机通过 resetprop 强制关闭 persist.sys.gz.enable / powmillet / brightmillet / freezebinder，导致官方 Millet 完全停摆",
-            suggestion = "请在 Magisk / KernelSU / APatch 管理器中卸载或禁用该模块并重启设备",
+            detail = Tx.of("hookcheck_conflict_lib_tombstone_detail"),
+            suggestion = Tx.of("hookcheck_conflict_lib_tombstone_suggestion"),
         ),
         KnownRootModuleRule(
             idLower = "freezeit",
-            displayName = "Freezeit (冻它) Root 模块",
+            displayName = Tx.of("hookcheck_conflict_freezeit_root_name"),
             severity = ConflictSeverity.CRITICAL,
-            detail = "system.prop 关闭官方 Millet 并由独立守护进程接管 cgroup 冻结，与官方 Millet 互斥",
-            suggestion = "请在 Root 管理器中禁用或卸载 Freezeit 模块并重启设备",
+            detail = Tx.of("hookcheck_conflict_freezeit_root_detail"),
+            suggestion = Tx.of("hookcheck_conflict_freezeit_root_suggestion"),
         ),
         KnownRootModuleRule(
             idLower = "frozen",
-            displayName = "FrozenVS Root 模块",
+            displayName = Tx.of("hookcheck_conflict_frozen_root_name"),
             severity = ConflictSeverity.CRITICAL,
-            detail = "独立原生守护进程直接接管 cgroup 冻结并关闭官方 Millet，与官方 Millet 互斥",
-            suggestion = "请在 Root 管理器中禁用或卸载 Frozen 模块并重启设备",
+            detail = Tx.of("hookcheck_conflict_frozen_root_detail"),
+            suggestion = Tx.of("hookcheck_conflict_frozen_root_suggestion"),
         ),
         KnownRootModuleRule(
             idLower = "universal-gms-doze",
             displayName = "Universal GMS Doze",
             severity = ConflictSeverity.WARNING,
-            detail = "持久化修改系统 Doze 白名单配置与 deviceidle.xml，与 XMillet 纯内存 Doze 管理冲突",
-            suggestion = "若遇到深睡或推送异常，建议禁用该模块后重启",
+            detail = Tx.of("hookcheck_conflict_gms_doze_detail"),
+            suggestion = Tx.of("hookcheck_conflict_gms_doze_suggestion"),
         ),
     )
 
@@ -199,15 +220,15 @@ object ConflictEnvironmentDetector {
         for ((key, desc) in MILLET_DISABLE_PROPERTIES) {
             val raw = properties[key]?.trim().orEmpty()
             if (isExplicitFalse(raw)) {
-                disabledProps.add(key to "$key=$raw（$desc）")
+                disabledProps.add(key to TxInline.of("hookcheck_conflict_prop_entry", "$key=$raw", desc))
             }
         }
         val handshakeForced = isExplicitTrue(properties[PROP_MILLET_HANDSHAKE]?.trim().orEmpty())
         if (disabledProps.isNotEmpty()) {
             val detail = buildString {
-                append(disabledProps.joinToString("；") { it.second })
+                append(disabledProps.joinToString(TxInline.of("hookcheck_sep_semicolon")) { it.second })
                 if (handshakeForced) {
-                    append("；同时检测到 $PROP_MILLET_HANDSHAKE=true（典型墓碑附加模块改写特征）")
+                    append(TxInline.of("hookcheck_conflict_handshake_suffix", "$PROP_MILLET_HANDSHAKE=true"))
                 }
             }
             val deleteCmd = disabledProps.joinToString(" && ") { "resetprop --delete ${it.first}" }
@@ -216,9 +237,9 @@ object ConflictEnvironmentDetector {
                     id = "prop_millet_disabled",
                     category = ConflictCategory.PROPERTY,
                     severity = ConflictSeverity.CRITICAL,
-                    title = "官方 Millet / Greeze 系统属性被关闭（${disabledProps.size} 项）",
+                    title = Tx.plural("hookcheck_conflict_props_title", disabledProps.size),
                     detail = detail,
-                    suggestion = "先卸载「墓碑附加模块 (lib_tombstone)」等修改属性的 Root 模块；仅卸载或软重启不会清除已持久化的 persist.sys.* 残留，请用 Root 执行「$deleteCmd」（无 resetprop 时逐项 setprop <键> true）后完整重启设备",
+                    suggestion = Tx.of("hookcheck_conflict_props_suggestion", deleteCmd),
                 )
             )
         }
@@ -230,18 +251,22 @@ object ConflictEnvironmentDetector {
             if (idLower.isEmpty() || !reportedModuleIds.add(idLower)) continue
             val known = KNOWN_ROOT_MODULE_BY_ID[idLower]
             if (known != null) {
-                val extra = if (mod.disabledPropsInScripts.isNotEmpty()) {
-                    "；脚本命中禁用属性：${mod.disabledPropsInScripts.joinToString(", ")}"
+                val detail = if (mod.disabledPropsInScripts.isNotEmpty()) {
+                    Tx.of(
+                        "hookcheck_conflict_detail_with_script_hits",
+                        known.detail,
+                        mod.disabledPropsInScripts.joinToString(", "),
+                    )
                 } else {
-                    ""
+                    known.detail
                 }
                 items.add(
                     ConflictItem(
                         id = "root_mod_$idLower",
                         category = ConflictCategory.ROOT_MODULE,
                         severity = if (mod.disabledPropsInScripts.isNotEmpty()) ConflictSeverity.CRITICAL else known.severity,
-                        title = "${known.displayName} [${mod.id}]",
-                        detail = known.detail + extra,
+                        title = Tx.of("hookcheck_conflict_title_with_id", known.displayName, mod.id),
+                        detail = detail,
                         suggestion = known.suggestion,
                     )
                 )
@@ -252,9 +277,12 @@ object ConflictEnvironmentDetector {
                         id = "root_mod_script_$idLower",
                         category = ConflictCategory.ROOT_MODULE,
                         severity = ConflictSeverity.CRITICAL,
-                        title = "冲突 Root 模块：$displayName [${mod.id}]",
-                        detail = "模块启动脚本或属性文件关闭了官方冻结开关：${mod.disabledPropsInScripts.joinToString(", ")}",
-                        suggestion = "请在 Magisk / KernelSU / APatch 管理器中禁用或卸载「$displayName」并重启设备",
+                        title = Tx.of("hookcheck_conflict_script_module_title", displayName, mod.id),
+                        detail = Tx.of(
+                            "hookcheck_conflict_script_module_detail",
+                            mod.disabledPropsInScripts.joinToString(", "),
+                        ),
+                        suggestion = Tx.of("hookcheck_conflict_script_module_suggestion", displayName),
                     )
                 )
             }
@@ -275,7 +303,7 @@ object ConflictEnvironmentDetector {
                             id = "app_${rule.packageName}",
                             category = ConflictCategory.APP_PACKAGE,
                             severity = rule.severity,
-                            title = "${rule.displayName} (${rule.packageName})",
+                            title = Tx.of("hookcheck_conflict_title_with_pkg", rule.displayName, rule.packageName),
                             detail = rule.detail,
                             suggestion = rule.suggestion,
                         )
@@ -286,9 +314,9 @@ object ConflictEnvironmentDetector {
                             id = "app_${rule.packageName}",
                             category = ConflictCategory.APP_PACKAGE,
                             severity = ConflictSeverity.INFO,
-                            title = "${rule.displayName} (${rule.packageName})",
-                            detail = "已安装该 LSPosed 墓碑模块，但当前未获 Root 授权无法核验其在 LSPosed 中是否已停用",
-                            suggestion = "若已在 LSPosed 中停用且无残留附加模块可忽略；或在 Root 管理器授予 XMillet Root 后点「重新检测」核验",
+                            title = Tx.of("hookcheck_conflict_title_with_pkg", rule.displayName, rule.packageName),
+                            detail = Tx.of("hookcheck_conflict_unverified_lsposed_detail"),
+                            suggestion = Tx.of("hookcheck_conflict_unverified_lsposed_suggestion"),
                         )
                     )
                 }
@@ -298,7 +326,7 @@ object ConflictEnvironmentDetector {
                         id = "app_${rule.packageName}",
                         category = ConflictCategory.APP_PACKAGE,
                         severity = rule.severity,
-                        title = "${rule.displayName} (${rule.packageName})",
+                        title = Tx.of("hookcheck_conflict_title_with_pkg", rule.displayName, rule.packageName),
                         detail = rule.detail,
                         suggestion = rule.suggestion,
                     )

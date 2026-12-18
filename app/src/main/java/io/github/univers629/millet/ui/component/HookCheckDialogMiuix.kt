@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -27,8 +28,11 @@ import io.github.univers629.millet.core.ConflictSeverity
 import io.github.univers629.millet.core.HookInstallRegistry
 import io.github.univers629.millet.core.RomCapabilities
 import io.github.univers629.millet.core.RootHelper
+import io.github.univers629.millet.core.Tx
+import io.github.univers629.millet.core.TxInline
 import io.github.univers629.millet.core.VersionGate
 import io.github.univers629.millet.core.XposedPrefsBridge
+import io.github.univers629.millet.R
 import io.github.univers629.millet.ipc.HookCoverage
 import io.github.univers629.millet.ipc.PowerKeeperBinderClient
 import io.github.univers629.millet.ui.theme.isInDarkTheme
@@ -82,18 +86,83 @@ private fun triFlag(value: Boolean?): String = when (value) {
     null -> "?"
 }
 
+/**
+ * 检测明细行（consoleLines）中可翻译的键名与取值片段（内联 [TxInline] 片段）。
+ *
+ * 生成端与 [parseConsoleDetailRows] 解析端共用同一组片段：解析时按片段比对而不是按中文字面量比对，
+ * 保证任意界面语言下明细行的结构（` | ` 分段、`=` / `:` 键值）保持一致。
+ */
+internal object HookCheckTokens {
+    private fun k(name: String): String = TxInline.of("hookcheck_label_$name")
+    private fun v(name: String): String = TxInline.of("hookcheck_value_$name")
+
+    val SYS_SIDE = k("sys_side")
+    val PK_SIDE = k("pk_side")
+    val FAILED = k("failed")
+    val UNSUPPORTED = k("unsupported")
+    val GATED = k("gated")
+    val GAP = k("gap")
+    val HOST_MISSING = k("host_missing")
+    val FAILED_TARGETS = k("failed_targets")
+    val TARGET_PROCESSES = k("target_processes")
+    val SCOPE = k("scope")
+    val CLOUD_LISTS = k("cloud_lists")
+    val NOTE = k("note")
+    val DETAIL = k("detail")
+    val PROCESS = k("process")
+    val STATUS = k("status")
+    val FRAMEWORK = k("framework")
+    val INFO = k("info")
+    val TIER = k("tier")
+    val PROPS = k("props")
+    val REMOTE_PREFS = k("remote_prefs")
+    val SYSTEM_SCOPE = k("system_scope")
+    val THIRD_PARTY_MODULES = k("third_party_modules")
+    val ROOT_MODULE_SCAN = k("root_module_scan")
+    val HANDSHAKE = k("handshake")
+    val CAPS = k("caps")
+    val REGISTRATION = k("registration")
+    val BACKEND_STATE = k("backend_state")
+    val BACKEND_DETAIL = k("backend_detail")
+    val INTERFACE = k("interface")
+    val EVIDENCE_SOURCE = k("evidence_source")
+    val CONFIRMED = k("confirmed")
+    val LEDGER_UIDS = k("ledger_uids")
+    val SEV_CRITICAL = k("sev_critical")
+    val SEV_WARNING = k("sev_warning")
+    val SEV_INFO = k("sev_info")
+
+    val NOT_REPORTED = v("not_reported")
+    val SUPPORTED = v("supported")
+    val NOT_SUPPORTED = v("not_supported")
+    val EMPTY = v("empty")
+    val NORMAL = v("normal")
+    val NONE = v("none")
+    val SCANNED = v("scanned")
+    val SKIPPED_NO_ROOT = v("skipped_no_root")
+    val ONLINE = v("online")
+    val OFFLINE = v("offline")
+    val READY = v("ready")
+    val NOT_READY = v("not_ready")
+    val CONNECTED = v("connected")
+    val DISCONNECTED = v("disconnected")
+}
+
 private fun formatWireBrief(label: String, wire: HookInstallRegistry.Wire): String {
-    if (!wire.hasData) return "$label: 未上报"
+    if (!wire.hasData) return "$label: ${HookCheckTokens.NOT_REPORTED}"
     return buildString {
         append(label).append(": ").append(wire.installed).append('/').append(wire.total)
         if (wire.failed.isNotEmpty()) {
-            append(" | 失败=").append(wire.failed.joinToString(",") { describeHookId(it) })
+            append(" | ").append(HookCheckTokens.FAILED).append('=')
+                .append(wire.failed.joinToString(",") { describeHookId(it) })
         }
         if (wire.unsupported.isNotEmpty()) {
-            append(" | 未支持=").append(wire.unsupported.joinToString(",") { describeHookId(it) })
+            append(" | ").append(HookCheckTokens.UNSUPPORTED).append('=')
+                .append(wire.unsupported.joinToString(",") { describeHookId(it) })
         }
         if (wire.gated.isNotEmpty()) {
-            append(" | 门控=").append(wire.gated.joinToString(",") { describeHookId(it) })
+            append(" | ").append(HookCheckTokens.GATED).append('=')
+                .append(wire.gated.joinToString(",") { describeHookId(it) })
         }
     }
 }
@@ -209,8 +278,22 @@ private fun describeHookId(id: String): String {
     return if (hint != null) "$id($hint)" else id
 }
 
+/** 整串可翻译文案（界面侧经 txt()/resolveRichText 解析）。 */
+private fun tx(name: String, vararg args: Any?): String = Tx.of(name, *args)
+
+/** 可拼接的内联可翻译片段。 */
+private fun inl(name: String, vararg args: Any?): String = TxInline.of(name, *args)
+
+private fun inlPlural(name: String, count: Int, vararg args: Any?): String = TxInline.plural(name, count, *args)
+
+/** 把可能为整串 Tx 的外部文案转为可拼接片段。 */
+private fun wrap(s: String): String = TxInline.wrap(s)
+
 /**
  * 依据当前运行时状态快照与系统环境构建诊断条目列表。
+ *
+ * 条目中的文案均为 [Tx] 编码串或含 [TxInline] 内联片段的富文本，展示前需经
+ * `resolveRichText`（或仅整串时 `txt()`）按当前语言解析；`title` 始终为整串 [Tx]。
  */
 fun generateHookDiagnostics(
     runtimeStatus: PowerKeeperBinderClient.RuntimeStatusSnapshot,
@@ -222,6 +305,7 @@ fun generateHookDiagnostics(
     milletBackendDetail: String = "",
     conflictReport: ConflictReport = ConflictReport.EMPTY,
 ): List<HookDiagnosticEntry> {
+    val tk = HookCheckTokens
     val entries = ArrayList<HookDiagnosticEntry>()
     val coverage = runtimeStatus.hookCoverage
     // 注册结果与宿主类能力位分开；旧模块未上报时保持未确认。
@@ -236,7 +320,7 @@ fun generateHookDiagnostics(
     entries.add(
         HookDiagnosticEntry(
             id = "run_env",
-            title = "运行环境",
+            title = tx("hookcheck_run_env_title"),
             targetClassOrMethod = "ro.mi.os.version.name / ro.miui.ui.version.name",
             level = if (VersionGate.romTier == null) {
                 HookDiagnosticLevel.WARNING
@@ -245,23 +329,13 @@ fun generateHookDiagnostics(
             },
             summaryText = VersionGate.describeRom(),
             detailText = when (VersionGate.romTier) {
-                VersionGate.RomTier.MIUI14 ->
-                    "MIUI 14 按旧版 Millet 路径适配，P4 云名单热更新 Hook 使用与澎湃 OS1 相同的版本门控。" +
-                        "双开相关 notifyExcuteServices 与 updateTargetList Hook 按宿主方法和能力条件安装；" +
-                        "各点位的安装结果见覆盖情况。"
-                VersionGate.RomTier.OS1, VersionGate.RomTier.OS2 ->
-                    "澎湃 OS 早期版本按 com.miui.powerkeeper.millet 子系统适配云控白名单、灭屏清理与无限制名单；本机注册结果见下方检测项。"
-                VersionGate.RomTier.OS3 ->
-                    "澎湃 OS3 的适配路径使用 KillProcessController 与 FrozenAppController 等新入口，不要求已移除的 com.miui.powerkeeper.millet 旧点位；" +
-                        "具体宿主能力与注册结果仍以本机上报为准。"
-                VersionGate.RomTier.OS4 ->
-                    "澎湃 OS4 移除了 PowerKeeper 侧的 com.miui.powerkeeper.millet 整包与 FrozenAppController/PowerCheckerController，" +
-                        "冻结策略收归系统侧 Greeze 的 PolicyMaker、ListAppsManager 与 AurogonFilterManager（S32/S33/S43–S45），" +
-                        "PowerKeeper 侧由 KillProcessController 与 ActiveStateController 承担；旧电量侧点位在本版本无宿主属正常现象，具体注册结果以本机上报为准。"
-                null ->
-                    "未能读取 ro.mi.os.version.name 与 ro.miui.ui.version.name，无法判断宿主版本；下面的条目按运行时探测结果展示。"
-            } + "版本属性不能证明官方冻结链路已注册或内核冻结已完成。",
-            consoleLines = listOf("档位=$romTierLabel | 属性: miOs=${VersionGate.miOsVersionName.ifBlank { "-" }}, miui=${VersionGate.miuiVersionName.ifBlank { "-" }}"),
+                VersionGate.RomTier.MIUI14 -> inl("hookcheck_run_env_detail_miui14")
+                VersionGate.RomTier.OS1, VersionGate.RomTier.OS2 -> inl("hookcheck_run_env_detail_os12")
+                VersionGate.RomTier.OS3 -> inl("hookcheck_run_env_detail_os3")
+                VersionGate.RomTier.OS4 -> inl("hookcheck_run_env_detail_os4")
+                null -> inl("hookcheck_run_env_detail_unknown")
+            } + inl("hookcheck_run_env_detail_suffix"),
+            consoleLines = listOf("${tk.TIER}=$romTierLabel | ${tk.PROPS}: miOs=${VersionGate.miOsVersionName.ifBlank { "-" }}, miui=${VersionGate.miuiVersionName.ifBlank { "-" }}"),
         )
     )
 
@@ -277,7 +351,7 @@ fun generateHookDiagnostics(
         }
         val displayTargets = frameworkState.coreTargets.ifEmpty { frameworkState.runningTargets }
         val targetLine = if (displayTargets.isNotEmpty()) {
-            "目标进程: " + displayTargets.joinToString(", ") { t ->
+            "${tk.TARGET_PROCESSES}: " + displayTargets.joinToString(", ") { t ->
                 "${t.processName}=${t.state.name}(v${t.loadedVersionCode})"
             }
         } else {
@@ -285,36 +359,36 @@ fun generateHookDiagnostics(
         }
         val capsSummary = buildString {
             append("${frameworkState.frameworkName} ${frameworkState.frameworkVersion} (API ${frameworkState.apiVersion})")
-            append(" | 远程配置=${if (frameworkState.supportsRemotePrefs) "支持" else "不支持"}")
-            append(", 系统作用域=${if (frameworkState.supportsSystemHook) "支持" else "不支持"}")
-            append(", 作用域=${if (frameworkState.scope.isEmpty()) "空" else frameworkState.scope.joinToString(",")}")
+            append(" | ${tk.REMOTE_PREFS}=${if (frameworkState.supportsRemotePrefs) tk.SUPPORTED else tk.NOT_SUPPORTED}")
+            append(", ${tk.SYSTEM_SCOPE}=${if (frameworkState.supportsSystemHook) tk.SUPPORTED else tk.NOT_SUPPORTED}")
+            append(", ${tk.SCOPE}=${if (frameworkState.scope.isEmpty()) tk.EMPTY else frameworkState.scope.joinToString(",")}")
             if (targetLine != null) append(" | ").append(targetLine)
         }
         val fwSuggestion = when {
-            !frameworkState.supportsRemotePrefs -> "更新 LSPosed 到支持 RemotePreferences 的版本后点「重新检测」"
-            missingScopes.isNotEmpty() -> "作用域缺少 ${missingScopes.joinToString("、")}，可点击下方「授权作用域」"
-            failedTargets.isNotEmpty() -> "检测到 ${failedTargets.size} 个目标进程上次热重载失败，可点下方「热重载」重试；若框架不支持该进程热重载需重启设备"
-            staleTargets.isNotEmpty() -> "检测到 ${staleTargets.size} 个目标进程仍运行旧代代码，可点击下方「热重载」无需重启更新"
+            !frameworkState.supportsRemotePrefs -> tx("hookcheck_fw_suggestion_update_lsposed")
+            missingScopes.isNotEmpty() -> tx("hookcheck_fw_suggestion_missing_scopes", missingScopes.joinToString(", "))
+            failedTargets.isNotEmpty() -> Tx.plural("hookcheck_fw_suggestion_reload_failed", failedTargets.size)
+            staleTargets.isNotEmpty() -> Tx.plural("hookcheck_fw_suggestion_stale", staleTargets.size)
             else -> null
         }
         entries.add(
             HookDiagnosticEntry(
                 id = "libxposed_service",
-                title = "LibXposed 框架服务",
+                title = tx("hookcheck_fw_title"),
                 targetClassOrMethod = "XposedService (API ${frameworkState.apiVersion})",
                 level = fwLevel,
                 summaryText = when {
-                    !frameworkState.supportsRemotePrefs -> "缺少远程配置能力"
-                    missingScopes.isNotEmpty() -> "作用域缺失 ${missingScopes.size} 项"
-                    failedTargets.isNotEmpty() -> "${failedTargets.size} 个进程热重载失败"
-                    staleTargets.isNotEmpty() -> "${staleTargets.size} 个进程待热重载"
-                    else -> "能力与作用域正常"
+                    !frameworkState.supportsRemotePrefs -> tx("hookcheck_fw_summary_no_remote_prefs")
+                    missingScopes.isNotEmpty() -> Tx.plural("hookcheck_fw_summary_missing_scopes", missingScopes.size)
+                    failedTargets.isNotEmpty() -> Tx.plural("hookcheck_fw_summary_reload_failed", failedTargets.size)
+                    staleTargets.isNotEmpty() -> Tx.plural("hookcheck_fw_summary_stale", staleTargets.size)
+                    else -> tx("hookcheck_fw_summary_ok")
                 },
                 detailText = capsSummary,
                 suggestion = fwSuggestion,
                 optional = fwLevel == HookDiagnosticLevel.PASSED,
                 consoleLines = buildList {
-                    add("${frameworkState.frameworkName} ${frameworkState.frameworkVersion} (API ${frameworkState.apiVersion}) | 远程配置=${if (frameworkState.supportsRemotePrefs) "1" else "0"} | 作用域=[${frameworkState.scope.joinToString(",")}]")
+                    add("${frameworkState.frameworkName} ${frameworkState.frameworkVersion} (API ${frameworkState.apiVersion}) | ${tk.REMOTE_PREFS}=${if (frameworkState.supportsRemotePrefs) "1" else "0"} | ${tk.SCOPE}=[${frameworkState.scope.joinToString(",")}]")
                     if (targetLine != null) add(targetLine)
                 },
             )
@@ -333,23 +407,23 @@ fun generateHookDiagnostics(
     entries.add(
         HookDiagnosticEntry(
             id = "conflict_env",
-            title = "冲突模块与属性检测",
-            targetClassOrMethod = "persist.sys.gz / powmillet / 第三方墓碑与 Root 模块",
+            title = tx("hookcheck_conflict_title"),
+            targetClassOrMethod = tx("hookcheck_conflict_target"),
             level = conflictLevel,
             summaryText = when {
-                criticalConflicts.isNotEmpty() -> "发现 ${criticalConflicts.size} 项严重冲突" +
-                    if (warningConflicts.isNotEmpty()) "，${warningConflicts.size} 项并发风险" else ""
-                warningConflicts.isNotEmpty() -> "发现 ${warningConflicts.size} 项潜在冲突模块"
-                infoConflicts.isNotEmpty() -> "未发现生效冲突（${infoConflicts.size} 项已安装模块待核验）"
-                else -> "未检测到冲突属性或竞品模块"
+                criticalConflicts.isNotEmpty() -> inlPlural("hookcheck_conflict_summary_critical", criticalConflicts.size) +
+                    if (warningConflicts.isNotEmpty()) inlPlural("hookcheck_conflict_summary_concurrent_suffix", warningConflicts.size) else ""
+                warningConflicts.isNotEmpty() -> Tx.plural("hookcheck_conflict_summary_warning", warningConflicts.size)
+                infoConflicts.isNotEmpty() -> Tx.plural("hookcheck_conflict_summary_info", infoConflicts.size)
+                else -> tx("hookcheck_conflict_summary_clean")
             },
             detailText = if (conflictReport.isClean) {
-                "官方 Greeze / Millet 系统属性正常，未发现已启用的竞品墓碑或冲突模块。" +
-                    if (conflictReport.scannedRootModules) "（已扫描属性、LSPosed 状态与 Root 模块目录）"
-                    else "（已扫描属性与已安装应用；未授 Root 时跳过 LSPosed 配置库与 /data/adb/modules 目录扫描）"
+                inl("hookcheck_conflict_detail_clean") +
+                    if (conflictReport.scannedRootModules) inl("hookcheck_conflict_detail_scanned_root")
+                    else inl("hookcheck_conflict_detail_scanned_no_root")
             } else {
                 conflictReport.items.joinToString("\n") { item ->
-                    "[${item.category.label}] ${item.title}：${item.detail}"
+                    "[${wrap(item.category.label)}] ${wrap(item.title)}: ${wrap(item.detail)}"
                 }
             },
             suggestion = when {
@@ -363,18 +437,18 @@ fun generateHookDiagnostics(
             consoleLines = buildList {
                 if (conflictReport.isClean) {
                     add(
-                        "属性=正常 | 第三方模块=无 | Root模块扫描=" +
-                            if (conflictReport.scannedRootModules) "已扫描" else "跳过(未授Root)"
+                        "${tk.PROPS}=${tk.NORMAL} | ${tk.THIRD_PARTY_MODULES}=${tk.NONE} | ${tk.ROOT_MODULE_SCAN}=" +
+                            if (conflictReport.scannedRootModules) tk.SCANNED else tk.SKIPPED_NO_ROOT
                     )
                 } else {
                     for (item in conflictReport.items) {
                         val tag = when (item.severity) {
-                            ConflictSeverity.CRITICAL -> "严重"
-                            ConflictSeverity.WARNING -> "告警"
-                            ConflictSeverity.INFO -> "提示"
+                            ConflictSeverity.CRITICAL -> tk.SEV_CRITICAL
+                            ConflictSeverity.WARNING -> tk.SEV_WARNING
+                            ConflictSeverity.INFO -> tk.SEV_INFO
                         }
-                        add("$tag[${item.category.label}]: ${item.title}")
-                        add("说明: ${item.detail}")
+                        add("$tag[${wrap(item.category.label)}]: ${wrap(item.title)}")
+                        add("${tk.NOTE}: ${wrap(item.detail)}")
                     }
                 }
             },
@@ -389,53 +463,54 @@ fun generateHookDiagnostics(
         else -> HookDiagnosticLevel.FAILED
     }
     val sysGapReason = when {
-        !runtimeStatus.binderAlive -> "缺口: system_server Binder 未建立"
-        !runtimeStatus.greezeReady -> "缺口: GreezeManagerService 实例尚未就绪 (greezeReady=false)"
-        greezeRegistered != true -> "缺口: Greeze 关键点位未确认 (greeze_reg=${triFlag(greezeRegistered)})"
-        !hasPositiveCoverage(coverage.sys) -> "缺口: 系统侧账本异常 (${formatWireBrief("sys", coverage.sys)})"
+        !runtimeStatus.binderAlive -> "${tk.GAP}: " + inl("hookcheck_gap_sys_binder")
+        !runtimeStatus.greezeReady -> "${tk.GAP}: " + inl("hookcheck_gap_sys_greeze_not_ready")
+        greezeRegistered != true -> "${tk.GAP}: " + inl("hookcheck_gap_sys_greeze_unconfirmed", triFlag(greezeRegistered))
+        !hasPositiveCoverage(coverage.sys) ->
+            "${tk.GAP}: " + inl("hookcheck_gap_sys_ledger") + " (${formatWireBrief("sys", coverage.sys)})"
         else -> null
     }
     entries.add(
         HookDiagnosticEntry(
             id = "system_server",
-            title = "System Server 核心服务",
+            title = tx("hookcheck_sys_title"),
             targetClassOrMethod = "android / ActivityManagerService & GreezeManagerService",
             level = sysLevel,
             summaryText = when (sysLevel) {
-                HookDiagnosticLevel.PASSED -> "服务与官方 Hook 已注册"
-                HookDiagnosticLevel.WARNING -> "Binder 在线，官方链路待确认"
-                HookDiagnosticLevel.FAILED -> "未连接系统服务"
+                HookDiagnosticLevel.PASSED -> tx("hookcheck_sys_summary_passed")
+                HookDiagnosticLevel.WARNING -> tx("hookcheck_sys_summary_warning")
+                HookDiagnosticLevel.FAILED -> tx("hookcheck_sys_summary_failed")
             },
             detailText = when (sysLevel) {
-                HookDiagnosticLevel.PASSED -> "SystemBinderService 在线，Greeze 实例与关键 Hook 注册结果已上报；本项不证明冻结成功。"
-                HookDiagnosticLevel.WARNING -> "SystemBinderService 已建立通信通道，但 Greeze 实例或关键 Hook 注册结果未确认。Binder 在线不等同于冻结链路可用。"
+                HookDiagnosticLevel.PASSED -> tx("hookcheck_sys_detail_passed")
+                HookDiagnosticLevel.WARNING -> tx("hookcheck_sys_detail_warning")
                 HookDiagnosticLevel.FAILED -> when {
                     frameworkState.isServiceConnected && !frameworkState.hasSystemScope ->
-                        "XposedService 报告作用域尚未勾选「system（系统框架）」。点击下方「授权作用域」勾选即可；系统框架只在下次重启时注入，这一步由 LSPosed 决定，模块侧没有额外操作。"
+                        tx("hookcheck_sys_detail_failed_no_scope")
                     !frameworkState.isServiceConnected ->
-                        "未能连接 XposedService：确认 LSPosed 已启用、模块未被停用且未处于安全模式。启用后 system_server 会在下次启动时注入。"
+                        tx("hookcheck_sys_detail_failed_no_service")
                     else ->
-                        "作用域已包含系统框架，但 system_server 尚未完成注入。点下方「热重载」可立即重装钩子（无需重启）；若仍失败，查看 /data/system/XMillet/log 中的注入错误。"
+                        tx("hookcheck_sys_detail_failed_not_injected")
                 }
             },
             suggestion = if (sysLevel == HookDiagnosticLevel.FAILED) {
                 when {
                     frameworkState.isServiceConnected && !frameworkState.hasSystemScope ->
-                        "点下方「授权作用域」，勾选后由 LSPosed 在下次重启时完成注入"
+                        tx("hookcheck_sys_suggestion_grant_scope")
                     !frameworkState.isServiceConnected ->
-                        "确认 LSPosed 与模块均处于启用状态"
+                        tx("hookcheck_sys_suggestion_enable")
                     frameworkState.staleTargets.isNotEmpty() ->
-                        "点下方「热重载」重装 system_server 钩子，无需重启"
+                        tx("hookcheck_sys_suggestion_hot_reload")
                     else ->
-                        "查 /data/system/XMillet/log 中「Hook 安装结果」一行定位失败点位"
+                        tx("hookcheck_sys_suggestion_check_log")
                 }
             } else null,
             consoleLines = buildList {
                 add(
-                    "Binder=${if (runtimeStatus.binderAlive) "在线" else "离线"} | " +
-                        "Greeze=${if (runtimeStatus.greezeReady) "就绪" else "未就绪"} | " +
-                        "Aurogon=${if (runtimeStatus.aurogonReady) "就绪" else "未就绪"} | " +
-                        "Doze=${if (runtimeStatus.dozeReady) "就绪" else "未就绪"} | " +
+                    "Binder=${if (runtimeStatus.binderAlive) tk.ONLINE else tk.OFFLINE} | " +
+                        "Greeze=${if (runtimeStatus.greezeReady) tk.READY else tk.NOT_READY} | " +
+                        "Aurogon=${if (runtimeStatus.aurogonReady) tk.READY else tk.NOT_READY} | " +
+                        "Doze=${if (runtimeStatus.dozeReady) tk.READY else tk.NOT_READY} | " +
                         "greezeReg=${triFlag(greezeRegistered)}"
                 )
                 if (sysGapReason != null) add(sysGapReason)
@@ -467,8 +542,8 @@ fun generateHookDiagnostics(
             "com.miui.powerkeeper.controller.KillProcessController & ActiveStateController"
         capMillet == false && capController == true ->
             "com.miui.powerkeeper.controller.KillProcessController & FrozenAppController"
-        capMillet == false -> "com.miui.powerkeeper（本版本无 millet / KillProcessController 点位）"
-        else -> "com.miui.powerkeeper（宿主能力位未上报）"
+        capMillet == false -> tx("hookcheck_pk_target_no_hooks")
+        else -> tx("hookcheck_pk_target_caps_unreported")
     }
     val pkLevel = when {
         runtimeStatus.binderAlive && officialChainConfirmed -> HookDiagnosticLevel.PASSED
@@ -476,91 +551,99 @@ fun generateHookDiagnostics(
         runtimeStatus.binderAlive -> HookDiagnosticLevel.WARNING
         else -> HookDiagnosticLevel.FAILED
     }
-    val pkCapLine = "握手=${if (runtimeStatus.powerKeeperConnected) "已连接" else "未连接"} | " +
-        "能力: millet=${triFlag(capMillet)} ctrl=${triFlag(capController)} frozenCtrl=${triFlag(capFrozenCtrl)} migard=${triFlag(capMigard)} | " +
-        "注册: milletReg=${triFlag(milletRegistered)} ctrlReg=${triFlag(controllerRegistered)}"
+    val pkCapLine = "${tk.HANDSHAKE}=${if (runtimeStatus.powerKeeperConnected) tk.CONNECTED else tk.DISCONNECTED} | " +
+        "${tk.CAPS}: millet=${triFlag(capMillet)} ctrl=${triFlag(capController)} frozenCtrl=${triFlag(capFrozenCtrl)} migard=${triFlag(capMigard)} | " +
+        "${tk.REGISTRATION}: milletReg=${triFlag(milletRegistered)} ctrlReg=${triFlag(controllerRegistered)}"
     val pkGapLine = when {
         pkLevel == HookDiagnosticLevel.PASSED -> null
-        !runtimeStatus.binderAlive -> "缺口: system_server 未连接，无法接收 PowerKeeper 握手"
+        !runtimeStatus.binderAlive -> "${tk.GAP}: " + inl("hookcheck_gap_pk_no_system_server")
         !runtimeStatus.powerKeeperConnected ->
             if (frameworkState.isServiceConnected && !frameworkState.hasPowerKeeperScope) {
-                "缺口: LSPosed 作用域未勾选 com.miui.powerkeeper"
+                "${tk.GAP}: " + inl("hookcheck_gap_pk_scope")
             } else {
-                "缺口: PowerKeeper 尚未向 system_server 完成回调握手"
+                "${tk.GAP}: " + inl("hookcheck_gap_pk_no_handshake")
             }
         !bothSidesReported ->
-            "缺口: 两侧账本未齐备 (sys=${if (coverage.sys.hasData) "${coverage.sys.installed}/${coverage.sys.total}" else "未上报"}, pk=${if (coverage.pk.hasData) "${coverage.pk.installed}/${coverage.pk.total}" else "未上报"})"
+            "${tk.GAP}: " + inl(
+                "hookcheck_gap_pk_ledgers",
+                if (coverage.sys.hasData) "${coverage.sys.installed}/${coverage.sys.total}" else tx("hookcheck_value_not_reported"),
+                if (coverage.pk.hasData) "${coverage.pk.installed}/${coverage.pk.total}" else tx("hookcheck_value_not_reported"),
+            )
         greezeRegistered != true ->
-            "缺口: system_server 侧 Greeze 关键 Hook 未注册 (greezeReg=${triFlag(greezeRegistered)})"
+            "${tk.GAP}: " + inl("hookcheck_gap_pk_greeze_unregistered", triFlag(greezeRegistered))
         policyRegistered == false -> buildString {
-            append("缺口: PowerKeeper 关键策略点位未注册")
+            append(tk.GAP).append(": ").append(inl("hookcheck_gap_pk_policy_unregistered"))
             if (coverage.pk.failed.isNotEmpty()) {
-                append(" | 失败=").append(coverage.pk.failed.joinToString(",") { describeHookId(it) })
+                append(" | ").append(tk.FAILED).append('=')
+                    .append(coverage.pk.failed.joinToString(",") { describeHookId(it) })
             }
             val keyMissing = coverage.pk.unsupported.filter {
                 it in setOf("P2", "P22_KILL_POLICY", "P23_FROZEN_DECISION", "P28_NO_RESTRICT", "P25_AUTO_KILL")
             }
             if (keyMissing.isNotEmpty()) {
-                append(" | 宿主缺失=").append(keyMissing.joinToString(","))
+                append(" | ").append(tk.HOST_MISSING).append('=').append(keyMissing.joinToString(","))
             }
         }
-        else -> "缺口: 注册能力位缺失或实例未就绪 (greezeReady=${runtimeStatus.greezeReady}, policyReg=${triFlag(policyRegistered)})"
+        else -> "${tk.GAP}: " + inl(
+            "hookcheck_gap_pk_other",
+            runtimeStatus.greezeReady.toString(),
+            triFlag(policyRegistered),
+        )
     }
     entries.add(
         HookDiagnosticEntry(
             id = "powerkeeper",
-            title = "电量与性能 PowerKeeper",
+            title = tx("hookcheck_pk_title"),
             targetClassOrMethod = pkTarget,
             level = pkLevel,
             summaryText = when (pkLevel) {
                 HookDiagnosticLevel.PASSED -> when {
-                    milletRegistered == true -> "Millet 策略链路已注册"
-                    controllerRegistered == true && capFrozenCtrl == false -> "Controller(OS4) 策略链路已注册"
-                    controllerRegistered == true -> "Controller 策略链路已注册"
-                    else -> "官方策略链路已注册"
+                    milletRegistered == true -> tx("hookcheck_pk_summary_millet")
+                    controllerRegistered == true && capFrozenCtrl == false -> tx("hookcheck_pk_summary_controller_os4")
+                    controllerRegistered == true -> tx("hookcheck_pk_summary_controller")
+                    else -> tx("hookcheck_pk_summary_official")
                 }
-                HookDiagnosticLevel.WARNING -> if (runtimeStatus.powerKeeperConnected) "已握手，官方链路未确认" else "等待双向握手"
-                HookDiagnosticLevel.FAILED -> "未连接"
+                HookDiagnosticLevel.WARNING -> if (runtimeStatus.powerKeeperConnected) {
+                    tx("hookcheck_pk_summary_handshake_unconfirmed")
+                } else {
+                    tx("hookcheck_pk_summary_waiting_handshake")
+                }
+                HookDiagnosticLevel.FAILED -> tx("hookcheck_pk_summary_not_connected")
             },
             detailText = when (pkLevel) {
                 HookDiagnosticLevel.PASSED -> when {
-                    milletRegistered == true ->
-                        "Millet 关键 Hook 注册结果与两侧安装账本已上报，PowerKeeper 已握手；冻结行为仍须由真实进程证据确认。"
-                    controllerRegistered == true && capFrozenCtrl == false ->
-                        "OS4 Controller 路径（KillProcessController / ActiveStateController）关键 Hook 与两侧账本已上报，本宿主无 FrozenAppController 属预期；冻结行为仍须由真实进程证据确认。"
-                    controllerRegistered == true ->
-                        "Controller 替代路径的关键 Hook 注册结果与两侧账本已上报。此处不要求已移除的旧 Millet 点位，也不证明冻结成功。"
-                    else ->
-                        "已与「电量与性能」建立双向 Binder 回调；具体接管了哪些点位见下方安装点覆盖。"
+                    milletRegistered == true -> tx("hookcheck_pk_detail_millet")
+                    controllerRegistered == true && capFrozenCtrl == false -> tx("hookcheck_pk_detail_controller_os4")
+                    controllerRegistered == true -> tx("hookcheck_pk_detail_controller")
+                    else -> tx("hookcheck_pk_detail_official")
                 }
                 HookDiagnosticLevel.WARNING -> if (runtimeStatus.powerKeeperConnected) {
                     when {
-                        !bothSidesReported -> "PowerKeeper 已握手，但两侧有效安装账本未齐备，不能确认官方冻结链路。"
+                        !bothSidesReported -> tx("hookcheck_pk_detail_ledgers_incomplete")
                         greezeRegistered == false || policyRegistered == false ->
-                            "PowerKeeper 已握手，但关键官方 Hook 未注册或不受当前宿主支持。缺失与版本门控原因见安装点覆盖；类存在和握手不能替代注册结果。"
-                        else -> "PowerKeeper 已握手，但官方 Greeze / 策略链路的注册结果或实例尚未确认；旧模块缺少注册字段时不按通过处理。"
+                            tx("hookcheck_pk_detail_hooks_unregistered")
+                        else -> tx("hookcheck_pk_detail_chain_unconfirmed")
                     }
                 } else if (frameworkState.isServiceConnected && !frameworkState.hasPowerKeeperScope) {
-                    "XposedService 报告作用域尚未勾选「com.miui.powerkeeper」，授权后强行停止电量与性能即可接入。"
+                    tx("hookcheck_pk_detail_no_scope")
                 } else {
-                    "系统服务已就绪，但「电量与性能」尚未完成双向 Binder 回调注册。亮灭屏一次或强行停止电量与性能即可自动握手。"
+                    tx("hookcheck_pk_detail_no_callback")
                 }
-                HookDiagnosticLevel.FAILED ->
-                    "未能连接至 com.miui.powerkeeper。请在 LSPosed 中确认勾选「电量与性能」作用域。"
+                HookDiagnosticLevel.FAILED -> tx("hookcheck_pk_detail_failed")
             },
             suggestion = when (pkLevel) {
                 HookDiagnosticLevel.WARNING -> if (runtimeStatus.powerKeeperConnected) {
                     if (policyRegistered == false && coverage.pk.failed.isEmpty() && coverage.pk.unsupported.isNotEmpty()) {
-                        "当前系统可能存在未适配的 PowerKeeper 类/方法变更，请点左上角复制报告或直接截图本页反馈"
+                        tx("hookcheck_pk_suggestion_unadapted")
                     } else {
-                        "点「重新检测」；仍为未确认时用「热重载」重装两侧钩子（无需重启），或亮灭屏一次等待双向回调重建"
+                        tx("hookcheck_pk_suggestion_recheck")
                     }
                 } else if (frameworkState.isServiceConnected && !frameworkState.hasPowerKeeperScope) {
-                    "可点击下方「授权作用域」"
+                    tx("hookcheck_pk_suggestion_grant_scope")
                 } else {
-                    "请按电源键灭屏并亮屏一次，或在设置中结束「电量与性能」"
+                    tx("hookcheck_pk_suggestion_toggle_screen")
                 }
-                HookDiagnosticLevel.FAILED -> "请在 LSPosed 作用域中勾选「电量与性能」"
+                HookDiagnosticLevel.FAILED -> tx("hookcheck_pk_suggestion_check_scope")
                 else -> null
             },
             consoleLines = buildList {
@@ -582,14 +665,19 @@ fun generateHookDiagnostics(
     entries.add(
         HookDiagnosticEntry(
             id = "greeze_service",
-            title = "小米 Greeze 墓碑驱动服务",
+            title = tx("hookcheck_greeze_title"),
             targetClassOrMethod = "com.miui.server.greeze.GreezeManagerService",
             level = greezeLevel,
-            summaryText = if (greezeLevel == HookDiagnosticLevel.PASSED) "句柄与 Hook 已注册" else "官方服务未确认",
-            detailText = if (greezeLevel == HookDiagnosticLevel.PASSED)
-                "GreezeManagerService 实例已捕获，关键 Hook 注册结果已上报；句柄存在不能证明驱动冻结成功，也不说明具体内核机制。"
-            else
-                "GreezeManagerService 实例或关键 Hook 注册结果尚未确认。先点「重新检测」；仍为未确认时用「热重载」重装 system_server 钩子（无需重启）。不依据第三方内核名称或 ROM 属性判定冻结能力。"
+            summaryText = if (greezeLevel == HookDiagnosticLevel.PASSED) {
+                tx("hookcheck_greeze_summary_passed")
+            } else {
+                tx("hookcheck_greeze_summary_unconfirmed")
+            },
+            detailText = if (greezeLevel == HookDiagnosticLevel.PASSED) {
+                tx("hookcheck_greeze_detail_passed")
+            } else {
+                tx("hookcheck_greeze_detail_unconfirmed")
+            },
         )
     )
 
@@ -604,14 +692,19 @@ fun generateHookDiagnostics(
     entries.add(
         HookDiagnosticEntry(
             id = "aurogon_mode",
-            title = "Aurogon 神隐模式 (前台/音视频感知)",
+            title = tx("hookcheck_aurogon_title"),
             targetClassOrMethod = "com.miui.server.greeze.AurogonImmobulusMode",
             level = aurogonLevel,
-            summaryText = if (aurogonLevel == HookDiagnosticLevel.PASSED) "已就绪" else "待捕获",
-            detailText = if (aurogonLevel == HookDiagnosticLevel.PASSED)
-                "Aurogon 实例已捕获；本项仅反映句柄就绪，不证明前台感知、豁免或冻结行为已验证。"
-            else
-                "Aurogon 实例尚未捕获；本项未验证音视频与前台服务免冻行为。"
+            summaryText = if (aurogonLevel == HookDiagnosticLevel.PASSED) {
+                tx("hookcheck_summary_ready")
+            } else {
+                tx("hookcheck_summary_pending_capture")
+            },
+            detailText = if (aurogonLevel == HookDiagnosticLevel.PASSED) {
+                tx("hookcheck_aurogon_detail_passed")
+            } else {
+                tx("hookcheck_aurogon_detail_pending")
+            },
         )
     )
 
@@ -626,24 +719,24 @@ fun generateHookDiagnostics(
     val dozeObservation = runtimeStatus.hookCoverage.capability(HookCoverage.CAP_DOZE_OBS)
     val dozeMissing = runtimeStatus.hookCoverage.missingOf(RomCapabilities.DOZE_OBSERVATION_HOOKS)
     val dozeObservationText = when (dozeObservation) {
-        true -> "深睡观测点 S14/S38/S39/S40 齐备。"
-        false -> "深睡观测点缺 ${dozeMissing.joinToString("、") { describeHookId(it) }}，会话与维护次数可能漏记。"
-        null -> "深睡观测点未上报。"
+        true -> inl("hookcheck_doze_observation_complete")
+        false -> inl("hookcheck_doze_observation_missing", dozeMissing.joinToString(", ") { describeHookId(it) })
+        null -> inl("hookcheck_doze_observation_unreported")
     }
     val dozeSummary = when {
-        dozeLevel != HookDiagnosticLevel.PASSED -> "待捕获"
-        dozeObservation == false -> "实例已捕获 · 观测点缺失 ${dozeMissing.size} 项"
-        dozeObservation == true -> "实例已捕获 · 观测点齐备"
-        else -> "实例已捕获"
+        dozeLevel != HookDiagnosticLevel.PASSED -> inl("hookcheck_summary_pending_capture")
+        dozeObservation == false -> inlPlural("hookcheck_doze_summary_missing", dozeMissing.size)
+        dozeObservation == true -> inl("hookcheck_doze_summary_complete")
+        else -> inl("hookcheck_doze_summary_captured")
     }
     // 最近一次主动深睡的结果由 system_server 经运行状态事务带回，
     // 失败时直接在检查页展示原因，无需读取 /data/system/XMillet/log。
     val dozeFailureHint = runtimeStatus.dozeDiagnostics
         ?.takeIf { it.lastAttemptFailed }
         ?.let { diagnostics ->
-            val detail = diagnostics.failureDetail.ifBlank { "状态机拒绝了深睡" }
+            val detail = wrap(diagnostics.failureDetail.ifBlank { tx("hookcheck_doze_failure_rejected") })
             val age = diagnostics.failureAgeText(System.currentTimeMillis())
-            if (age == null) detail else "$detail（$age）"
+            if (age == null) detail else "$detail (${wrap(age)})"
         }
     // 仅在熄屏状态或存在阻塞约束时展示实时状态，亮屏且无阻塞时不追加提示。
     val liveDoze = runtimeStatus.liveDoze
@@ -652,45 +745,51 @@ fun generateHookDiagnostics(
         ?.summarySuffix()
     val liveDozeDetail = liveDoze?.let {
         buildString {
-            append("实时：${it.stateName}")
-            if (it.forced) append(" · 强制标记")
-            append(if (it.screenOn) " · 亮屏" else " · 熄屏")
-            append(if (it.charging) " · 充电" else " · 未充电")
-            append(" · 阻塞 ${it.blockingConstraints}")
-            if (it.blockerNames.isNotEmpty()) append("（${it.blockerNames.joinToString("、")}）")
+            append(inl("hookcheck_doze_live_prefix", it.stateName))
+            if (it.forced) append(" · ").append(inl("hookcheck_doze_live_forced"))
+            append(" · ").append(if (it.screenOn) inl("hookcheck_doze_live_screen_on") else inl("hookcheck_doze_live_screen_off"))
+            append(" · ").append(if (it.charging) inl("hookcheck_doze_live_charging") else inl("hookcheck_doze_live_not_charging"))
+            append(" · ").append(inl("hookcheck_doze_live_blocking", it.blockingConstraints))
+            if (it.blockerNames.isNotEmpty()) append(" (").append(it.blockerNames.joinToString(", ")).append(")")
         }
     }
     val dozeSummaryText = buildList {
         add(dozeSummary)
-        liveDozeHint?.let { add(it) }
-        if (dozeFailureHint != null) add("上次深睡未成功")
+        liveDozeHint?.let { add(wrap(it)) }
+        if (dozeFailureHint != null) add(inl("hookcheck_doze_summary_last_failed"))
     }.joinToString(" · ")
     entries.add(
         HookDiagnosticEntry(
             id = "doze_controller",
-            title = "Doze 状态机与省电优化白名单",
+            title = tx("hookcheck_doze_title"),
             targetClassOrMethod = "com.android.server.DeviceIdleController",
             level = dozeLevel,
             summaryText = dozeSummaryText,
             detailText = buildString {
                 if (dozeLevel == HookDiagnosticLevel.PASSED) {
-                    append("DeviceIdleController 实例已捕获，$dozeObservationText")
-                    append("本项不证明状态迁移或名单同步行为已验证，也不能替代冻结证据。")
+                    append(inl("hookcheck_doze_detail_captured")).append(dozeObservationText)
+                    append(inl("hookcheck_doze_detail_disclaimer"))
                 } else {
-                    append("DeviceIdleController 待捕获。")
+                    append(inl("hookcheck_doze_detail_pending"))
                 }
                 liveDozeDetail?.let { append(it) }
-                if (dozeFailureHint != null) append("最近一次深睡失败：$dozeFailureHint")
+                if (dozeFailureHint != null) {
+                    append(inl("hookcheck_doze_detail_last_failure_prefix")).append(dozeFailureHint)
+                }
             },
             suggestion = when {
                 dozeLevel != HookDiagnosticLevel.PASSED ->
-                    "点「重新检测」；仍待捕获时用「热重载」重装 system_server 钩子，无需重启"
+                    tx("hookcheck_doze_suggestion_pending")
                 dozeFailureHint != null ->
-                    "最近一次深睡失败：$dozeFailureHint。充电中、亮屏、紧急通话或 Doze 钩子未生效都会拦下深睡，排除后点「重新检测」。"
+                    inl("hookcheck_doze_suggestion_failure_prefix") + dozeFailureHint +
+                        inl("hookcheck_doze_suggestion_failure_suffix")
                 liveDoze != null && liveDoze.blockingConstraints > 0 ->
-                    "当前有 ${liveDoze.blockingConstraints} 项约束在拦深睡" +
-                        if (liveDoze.blockerNames.isEmpty()) "，可到「Doze 深度睡眠策略」检查开关。"
-                        else "（${liveDoze.blockerNames.joinToString("、")}），熄屏后仍被拦住时优先排查这几项并检查 Doze 钩子状态。"
+                    inlPlural("hookcheck_doze_suggestion_blocking", liveDoze.blockingConstraints) +
+                        if (liveDoze.blockerNames.isEmpty()) {
+                            inl("hookcheck_doze_suggestion_blocking_unnamed")
+                        } else {
+                            inl("hookcheck_doze_suggestion_blocking_named", liveDoze.blockerNames.joinToString(", "))
+                        }
                 else -> null
             },
             suggestionWhenPassed = dozeFailureHint != null || (liveDoze?.blockingConstraints ?: 0) > 0,
@@ -701,40 +800,35 @@ fun generateHookDiagnostics(
     entries.add(
         HookDiagnosticEntry(
             id = "millet_backend",
-            title = "官方 Millet 后端运行状态",
-            targetClassOrMethod = "GreezeManagerService / Millet 配置与 monitor 注册",
+            title = tx("hookcheck_backend_title"),
+            targetClassOrMethod = tx("hookcheck_backend_target"),
             level = when (milletBackendState) {
                 "READY" -> HookDiagnosticLevel.PASSED
                 "DISABLED", "MONITORS_UNREADY" -> HookDiagnosticLevel.FAILED
                 else -> HookDiagnosticLevel.WARNING
             },
             summaryText = when (milletBackendState) {
-                "READY" -> "官方冻结路径已启用，所需 monitors 已注册"
-                "DISABLED" -> "官方 Millet 后端未启用"
-                "MONITORS_UNREADY" -> "所需 monitors 尚未完整注册"
-                else -> "官方 Millet 后端运行状态未确认"
+                "READY" -> tx("hookcheck_backend_summary_ready")
+                "DISABLED" -> tx("hookcheck_backend_summary_disabled")
+                "MONITORS_UNREADY" -> tx("hookcheck_backend_summary_monitors_unready")
+                else -> tx("hookcheck_backend_summary_unconfirmed")
             },
-            detailText = "按需读取 ROM 的 Millet 总开关、PowerMillet/传统 Greeze 独立路径开关及 mRegisteredMonitor 与 MILLET_MONITOR_ALL 掩码。" +
-                "确认路径要求 Millet 与 PowerMillet 启用且所需 monitors 完整注册；不要求传统 Greeze 开关同时开启。" +
-                "只有传统 Greeze 开关开启不能证明官方后台策略已运行，未核实的替代路径保持未确认。" +
-                "缺字段、类型不符、旧端未上报或读取失败均不能通过；模块 Hook 安装、服务实例存在或启动加速能够冻结不能替代本项。" +
-                "monitor 注册是用户空间运行状态，不宣称内核握手成功或后续调度必然生效；真实冻结能力仍须另项确认。",
-
+            detailText = tx("hookcheck_backend_detail"),
             suggestion = when (milletBackendState) {
                 "DISABLED" -> if (
                     milletBackendDetail.contains("milletEnable=false") &&
                     milletBackendDetail.contains("powerMillet=true")
                 ) {
-                    "PowerMillet 已开启但内核 Millet 监控未就绪（milletEnable=false），常见于第三方内核、移植 ROM 或冲突模块阻断握手；请确认官方完整内核并排查冲突模块后完整重启"
+                    tx("hookcheck_backend_suggestion_kernel")
                 } else {
-                    "在系统设置的省电与电池里开启官方省电策略；若仍未启用，检查冲突属性/模块或第三方内核是否缺少 Millet 支持后完整重启"
+                    tx("hookcheck_backend_suggestion_enable")
                 }
-                "MONITORS_UNREADY" -> "点「重新检测」；仍不齐备时结束「电量与性能」进程，让系统重新注册 monitors"
+                "MONITORS_UNREADY" -> tx("hookcheck_backend_suggestion_monitors")
                 else -> null
             },
             consoleLines = buildList {
-                add("后端状态=$milletBackendState")
-                if (milletBackendDetail.isNotBlank()) add("底层明细=$milletBackendDetail")
+                add("${tk.BACKEND_STATE}=$milletBackendState")
+                if (milletBackendDetail.isNotBlank()) add("${tk.BACKEND_DETAIL}=$milletBackendDetail")
             },
         )
     )
@@ -749,51 +843,46 @@ fun generateHookDiagnostics(
     entries.add(
         HookDiagnosticEntry(
             id = "kernel_freezer",
-            title = "官方记账关联的内核冻结证据",
+            title = tx("hookcheck_kernel_title"),
             targetClassOrMethod = when (kernelFreezer) {
                 RootHelper.KernelFreezer.CGROUP_V2 -> "cgroup.events:frozen / do_freezer_trap"
                 RootHelper.KernelFreezer.CGROUP_V1 -> "freezer.state:FROZEN / __refrigerator"
-                else -> "成员 cgroup 完成状态 / 精确 freezer wchan"
+                else -> tx("hookcheck_kernel_target_generic")
             },
             level = cgroupLevel,
             summaryText = when {
-                confirmedKernelFreezer -> "已读取官方记账关联的冻结证据 ($kernelEvidenceSource)"
-                kernelFreezer == RootHelper.KernelFreezer.NONE -> "未发现接口，冻结能力未确认"
-                else -> "真实冻结能力未确认"
+                confirmedKernelFreezer -> tx("hookcheck_kernel_summary_confirmed", kernelEvidenceSource)
+                kernelFreezer == RootHelper.KernelFreezer.NONE -> tx("hookcheck_kernel_summary_no_interface")
+                else -> tx("hookcheck_kernel_summary_unconfirmed")
             },
             detailText = when {
-                confirmedKernelFreezer ->
-                    "模块只读 Greeze 当前冻结记账中的应用 UID，核对同一 PID 的 UID、启动时刻与成员 cgroup；来源=$kernelEvidenceSource。" +
-                        "这仅确认官方记账与该进程真实冻结状态共现，不证明冻结由 Millet 触发、后续会自动调度或所有目标应用已冻结；未进行主动冻结测试。"
-                kernelFreezer == RootHelper.KernelFreezer.NONE ->
-                    "类型报告未发现接口，但不能据此证明内核不支持或 Greeze 存在替代机制。本项没有可确认的真实冻结证据。"
-                else ->
-                    "本次未收到与 Greeze 官方冻结记账 UID 及同一应用 PID 关联的完成冻结状态或精确 freezer wchan。" +
-                        "无关联样本、读取权限受限、采样未覆盖与旧模块缺少证据字段均保持未确认；不相关 AOSP 缓存应用冻结或内核线程不能替代关联证据；" +
-                        "目录、控制文件存在及 cgroup.freeze=1 请求值不算冻结成功，也不能判定内核必然不支持。"
+                confirmedKernelFreezer -> tx("hookcheck_kernel_detail_confirmed", kernelEvidenceSource)
+                kernelFreezer == RootHelper.KernelFreezer.NONE -> tx("hookcheck_kernel_detail_no_interface")
+                else -> tx("hookcheck_kernel_detail_unconfirmed")
             },
-            suggestion = if (confirmedKernelFreezer) null else "保持后台省电策略运行，出现官方记账中的下一次冻结后点「重新检测」；本项只读现有记账，不做主动冻结，也不必为此重启",
-            consoleLines = listOf("接口=${kernelFreezer.name} | 证据来源=$kernelEvidenceSource | 已确认=$confirmedKernelFreezer"),
+            suggestion = if (confirmedKernelFreezer) null else tx("hookcheck_kernel_suggestion"),
+            consoleLines = listOf("${tk.INTERFACE}=${kernelFreezer.name} | ${tk.EVIDENCE_SOURCE}=$kernelEvidenceSource | ${tk.CONFIRMED}=$confirmedKernelFreezer"),
         )
     )
 
     // 8. 当前墓碑冻结 UID 监测
     val frozenCount = runtimeStatus.frozenUids.distinct().size
     val cloudSummary = runtimeStatus.cloudLists?.let {
-        "云名单=${it.dozeWhiteList.size}/${it.frozenNewWhiteList.size}/${it.launchRestrict.size}"
-    } ?: "云名单=未上报"
+        "${tk.CLOUD_LISTS}=${it.dozeWhiteList.size}/${it.frozenNewWhiteList.size}/${it.launchRestrict.size}"
+    } ?: "${tk.CLOUD_LISTS}=${tk.NOT_REPORTED}"
     entries.add(
         HookDiagnosticEntry(
             id = "frozen_monitor",
-            title = "Greeze 冻结记账",
+            title = tx("hookcheck_frozen_title"),
             targetClassOrMethod = "GreezeManagerService#getFrozenUids",
             level = if (runtimeStatus.greezeReady) HookDiagnosticLevel.PASSED else HookDiagnosticLevel.WARNING,
-            summaryText = "$frozenCount 个 UID 在记账中",
-            detailText = if (frozenCount > 0)
-                "Greeze 返回 $frozenCount 个记账 UID，不等同于已确认冻结的应用数；本项未测量 CPU。实际进程状态以快照为准。"
-            else
-                "当前记账列表为空；不能据此判断后台进程未冻结或系统冻结功能异常。",
-            consoleLines = listOf("记账UID=$frozenCount | $cloudSummary"),
+            summaryText = Tx.plural("hookcheck_frozen_summary", frozenCount),
+            detailText = if (frozenCount > 0) {
+                Tx.plural("hookcheck_frozen_detail_some", frozenCount)
+            } else {
+                tx("hookcheck_frozen_detail_empty")
+            },
+            consoleLines = listOf("${tk.LEDGER_UIDS}=$frozenCount | $cloudSummary"),
         )
     )
 
@@ -817,17 +906,17 @@ private fun hasPositiveCoverage(wire: HookInstallRegistry.Wire): Boolean {
 private fun buildCoverageEntry(
     runtimeStatus: PowerKeeperBinderClient.RuntimeStatusSnapshot
 ): HookDiagnosticEntry {
+    val tk = HookCheckTokens
     val coverage = runtimeStatus.hookCoverage
     if (!coverage.hasData) {
         return HookDiagnosticEntry(
             id = "hook_coverage",
-            title = "Hook 安装点覆盖",
+            title = tx("hookcheck_coverage_title"),
             targetClassOrMethod = "HookInstallRegistry (system_server + powerkeeper)",
             level = HookDiagnosticLevel.WARNING,
-            summaryText = "未上报",
-            detailText = "当前连接的模块尚未回传安装点账本（该字段随模块升级加入）。" +
-                "这里保持未知而不是显示 0，避免把「查不到」误报成「一个都没装上」。",
-            suggestion = "更新模块后点「重新检测」；目标进程仍在跑旧代代码时点「热重载」，无需重启"
+            summaryText = tx("hookcheck_value_not_reported"),
+            detailText = tx("hookcheck_coverage_detail_no_data"),
+            suggestion = tx("hookcheck_coverage_suggestion_no_data"),
         )
     }
 
@@ -838,56 +927,55 @@ private fun buildCoverageEntry(
     val level = if (bothSidesReported && failed.isEmpty()) HookDiagnosticLevel.PASSED else HookDiagnosticLevel.WARNING
 
     val detail = buildString {
-        if (coverage.sys.hasData) {
-            append("系统侧 ").append(coverage.sys.installed).append('/').append(coverage.sys.total)
-        } else {
-            append("系统侧 未上报")
-        }
-        append("，电量与性能侧 ")
-        if (coverage.pk.hasData) {
-            append(coverage.pk.installed).append('/').append(coverage.pk.total)
-        } else {
-            append("未上报")
-        }
+        append(
+            inl(
+                "hookcheck_coverage_detail_sys",
+                if (coverage.sys.hasData) "${coverage.sys.installed}/${coverage.sys.total}" else tx("hookcheck_value_not_reported"),
+            )
+        )
+        append(
+            inl(
+                "hookcheck_coverage_detail_pk",
+                if (coverage.pk.hasData) "${coverage.pk.installed}/${coverage.pk.total}" else tx("hookcheck_value_not_reported"),
+            )
+        )
         val unsupported = coverage.unsupportedIds
         if (unsupported.isNotEmpty()) {
-            append("。本版本没有对应宿主类/方法而跳过：")
-                .append(unsupported.joinToString("、") { describeHookId(it) })
+            append(inl("hookcheck_coverage_detail_unsupported", unsupported.joinToString(", ") { describeHookId(it) }))
         }
         val gated = coverage.gatedIds
         if (gated.isNotEmpty()) {
-            append("。版本门控不满足而跳过：")
-                .append(gated.joinToString("、") { describeHookId(it) })
+            append(inl("hookcheck_coverage_detail_gated", gated.joinToString(", ") { describeHookId(it) }))
         }
         if (failed.isNotEmpty()) {
-            append("。安装时报错：").append(failed.joinToString("、") { describeHookId(it) })
+            append(inl("hookcheck_coverage_detail_failed", failed.joinToString(", ") { describeHookId(it) }))
         }
         if (bothSidesReported && installed == total && unsupported.isEmpty() && gated.isEmpty() && failed.isEmpty()) {
-            append("。上报点位均已注册，尚未验证各项运行行为。")
+            append(inl("hookcheck_coverage_detail_all_registered"))
         }
         if (!bothSidesReported) {
-            append("。两侧账本未齐备、数量无效或有效注册数为零，不能按全部通过处理。")
+            append(inl("hookcheck_coverage_detail_incomplete"))
         }
     }
 
     val coverageLines = buildList {
-        add(formatWireBrief("系统侧", coverage.sys))
-        add(formatWireBrief("电量侧", coverage.pk))
+        add(formatWireBrief(tk.SYS_SIDE, coverage.sys))
+        add(formatWireBrief(tk.PK_SIDE, coverage.pk))
         if (failed.isNotEmpty()) {
-            add("失败目标: " + failed.joinToString(", ") { describeHookId(it) })
+            add("${tk.FAILED_TARGETS}: " + failed.joinToString(", ") { describeHookId(it) })
         }
     }
 
     return HookDiagnosticEntry(
         id = "hook_coverage",
-        title = "Hook 安装点覆盖",
+        title = tx("hookcheck_coverage_title"),
         targetClassOrMethod = "HookInstallRegistry (system_server + powerkeeper)",
         level = level,
-        summaryText = "$installed/$total 个安装点已注册",
+        summaryText = tx("hookcheck_coverage_summary", installed, total),
         detailText = detail,
         suggestion = when {
-            failed.isNotEmpty() -> "安装报错点位：${failed.joinToString("、") { describeHookId(it) }}，可点左上角复制报告或查看 /data/system/XMillet/log"
-            !bothSidesReported -> "核对系统侧与电量与性能侧的完整安装账本（若刚装包，可点热重载或结束电量与性能重连）"
+            failed.isNotEmpty() -> tx("hookcheck_coverage_suggestion_failed", failed.joinToString(", ") { describeHookId(it) })
+            !bothSidesReported -> tx("hookcheck_coverage_suggestion_incomplete")
             else -> null
         },
         consoleLines = coverageLines,
@@ -927,15 +1015,15 @@ internal fun OverallStatusHeader(
     val subtitleColor = titleColor.copy(alpha = 0.75f)
 
     val titleText = when (level) {
-        HookDiagnosticLevel.PASSED -> "必要检测项均已确认"
-        HookDiagnosticLevel.WARNING -> "存在未确认或未支持项"
-        HookDiagnosticLevel.FAILED -> "存在检测失败项"
+        HookDiagnosticLevel.PASSED -> stringResource(R.string.hookcheck_overall_title_passed)
+        HookDiagnosticLevel.WARNING -> stringResource(R.string.hookcheck_overall_title_warning)
+        HookDiagnosticLevel.FAILED -> stringResource(R.string.hookcheck_overall_title_failed)
     }
 
     val tagText = when (level) {
-        HookDiagnosticLevel.PASSED -> "检测通过"
-        HookDiagnosticLevel.WARNING -> "待确认"
-        HookDiagnosticLevel.FAILED -> "需核对"
+        HookDiagnosticLevel.PASSED -> stringResource(R.string.hookcheck_overall_tag_passed)
+        HookDiagnosticLevel.WARNING -> stringResource(R.string.hookcheck_overall_tag_warning)
+        HookDiagnosticLevel.FAILED -> stringResource(R.string.hookcheck_overall_tag_failed)
     }
 
     Box(
@@ -989,7 +1077,7 @@ internal fun OverallStatusHeader(
                 Spacer(Modifier.height(2.dp))
 
                 Text(
-                    text = "$totalCount 项必要检测中通过 $passedCount 项；辅助项单独列示，不代表所有应用已冻结",
+                    text = stringResource(R.string.hookcheck_overall_subtitle, totalCount, passedCount),
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                     color = subtitleColor,
@@ -1000,4 +1088,3 @@ internal fun OverallStatusHeader(
         }
     }
 }
-

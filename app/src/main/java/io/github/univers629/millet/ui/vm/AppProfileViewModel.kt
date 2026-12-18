@@ -16,6 +16,7 @@ import io.github.univers629.millet.core.PolicyFlag
 import io.github.univers629.millet.core.PrefsSnapshot
 import io.github.univers629.millet.core.RootHelper
 import io.github.univers629.millet.core.SystemBatteryOptimizationHelper
+import io.github.univers629.millet.core.Tx
 import io.github.univers629.millet.ipc.PowerKeeperBinderClient
 import io.github.univers629.millet.ui.data.PolicyRepository
 import io.github.univers629.millet.ui.data.RuntimeAndAppsRepository
@@ -45,11 +46,11 @@ internal fun resolveSystemBatteryPolicyLabel(
     ignoringBatteryOptimizations: Boolean,
     isMessageDozeActive: Boolean,
 ): String = when {
-    noRestrict -> "无限制（系统将跳过常规冻结）"
+    noRestrict -> Tx.of("policy_sys_battery_no_restrict")
     ignoringBatteryOptimizations && isMessageDozeActive ->
-        "深睡网络可达（仅 AOSP 白名单，不影响正常墓碑冻结）"
-    ignoringBatteryOptimizations -> "已忽略电池优化（AOSP 白名单）"
-    else -> "智能优化（未设为无限制）"
+        Tx.of("policy_sys_battery_message_doze")
+    ignoringBatteryOptimizations -> Tx.of("policy_sys_battery_ignoring_opt")
+    else -> Tx.of("policy_sys_battery_smart")
 }
 
 /**
@@ -151,7 +152,7 @@ data class AppProfileUiState(
     val processSnapshotUnavailable: Boolean = false,
     val hasScannedProcesses: Boolean = false,
     val systemUnrestricted: Boolean = false,
-    val systemPolicyLabel: String = "读取中…",
+    val systemPolicyLabel: String = Tx.of("policy_sys_battery_loading"),
     val isAppFrozen: Boolean = false,
     val isDiagnosingFreeze: Boolean = false,
     val freezeDiagnosisReport: AppFreezeDiagnosisReport? = null,
@@ -166,7 +167,7 @@ private data class LocalProfileState(
     val systemPolicyLoaded: Boolean = false,
     val systemUnrestricted: Boolean = false,
     val systemIgnoringBatteryOpt: Boolean = false,
-    val systemPolicyLabel: String = "读取中…",
+    val systemPolicyLabel: String = Tx.of("policy_sys_battery_loading"),
     val isDiagnosingFreeze: Boolean = false,
     val freezeDiagnosisReport: AppFreezeDiagnosisReport? = null,
     val freezeDiagnosisError: String? = null,
@@ -259,7 +260,7 @@ class AppProfileViewModel(
                     localState.update {
                         it.copy(
                             freezeDiagnosisReport = null,
-                            freezeDiagnosisError = "无法连接到系统服务诊断接口：请确认模块已激活且 system_server 已重载到最新版本。",
+                            freezeDiagnosisError = Tx.of("policy_diagnosis_error_unreachable"),
                         )
                     }
                 } else {
@@ -276,7 +277,7 @@ class AppProfileViewModel(
                 localState.update {
                     it.copy(
                         freezeDiagnosisReport = null,
-                        freezeDiagnosisError = "诊断异常：${t.message ?: t.javaClass.simpleName}",
+                        freezeDiagnosisError = Tx.of("policy_diagnosis_error_exception", t.message ?: t.javaClass.simpleName),
                     )
                 }
             } finally {
@@ -300,9 +301,9 @@ class AppProfileViewModel(
                     policyRepo.toggleAppPolicy(packageName, uid, PolicyFlag.WHITE, !checked)
                     toastChannel.trySend(
                         if (checked) {
-                            "系统省电策略写入失败：需要模块在线或 Root 授权"
+                            Tx.of("policy_toast_battery_write_failed")
                         } else {
-                            "恢复系统省电策略失败：需要模块在线或 Root 授权"
+                            Tx.of("policy_toast_battery_restore_failed")
                         }
                     )
                 } else if (checked) {

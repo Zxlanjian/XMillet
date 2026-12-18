@@ -1,4 +1,7 @@
 package io.github.univers629.millet.ui.component
+import io.github.univers629.millet.ui.util.txt
+import io.github.univers629.millet.R
+import androidx.compose.ui.res.stringResource
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -157,7 +160,7 @@ fun rememberListRevealAlpha(ready: Boolean): State<Float> = animateFloatAsState(
 @Composable
 fun ListLoadingIndicator(
     modifier: Modifier = Modifier,
-    label: String? = "正在加载列表…",
+    label: String? = stringResource(R.string.shell_loading_list),
 ) {
     Column(
         modifier = modifier
@@ -169,7 +172,7 @@ fun ListLoadingIndicator(
         InfiniteProgressIndicator(color = colorScheme.primary)
         if (!label.isNullOrEmpty()) {
             Text(
-                text = label,
+                text = txt(label),
                 fontSize = 12.sp,
                 color = colorScheme.onSurfaceVariantSummary,
             )
@@ -323,8 +326,8 @@ fun MiuixConfirmDialog(
     show: Boolean,
     title: String,
     message: String,
-    confirmText: String = "确定",
-    dismissText: String? = "取消",
+    confirmText: String = stringResource(R.string.shell_ok),
+    dismissText: String? = stringResource(R.string.shell_cancel),
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -336,7 +339,7 @@ fun MiuixConfirmDialog(
             DialogBackHandler { onDismiss() }
             val dismissState = LocalDismissState.current
             ProgressiveDialogLayout(
-                title = title,
+                title = txt(title),
                 footerPadding = PaddingValues(top = 18.dp),
                 footer = {
             Row(
@@ -367,7 +370,7 @@ fun MiuixConfirmDialog(
                 },
             ) {
                 Text(
-                    text = message,
+                    text = txt(message),
                     color = colorScheme.onSurfaceVariantSummary,
                     fontSize = 14.sp
                 )

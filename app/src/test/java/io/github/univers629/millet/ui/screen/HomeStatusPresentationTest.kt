@@ -2,6 +2,7 @@ package io.github.univers629.millet.ui.screen
 
 import io.github.univers629.millet.core.HookInstallRegistry
 import io.github.univers629.millet.core.RootHelper
+import io.github.univers629.millet.core.Tx
 import io.github.univers629.millet.core.XposedPrefsBridge
 import io.github.univers629.millet.ipc.HookCoverage
 import io.github.univers629.millet.ipc.PowerKeeperBinderClient
@@ -73,7 +74,7 @@ class HomeStatusPresentationTest {
         )
 
         assertEquals(HomeStatusLevel.WORKING, status.level)
-        assertEquals("工作中", status.title)
+        assertEquals(Tx.of("main_home_status_working"), status.title)
         assertEquals("Greeze • PowerKeeper", status.modeLabel)
         assertEquals("61 Hooks", status.badgeLabel)
         assertTrue(status.showVersionSubtitle)
@@ -90,9 +91,9 @@ class HomeStatusPresentationTest {
         )
 
         assertEquals(HomeStatusLevel.PARTIAL, status.level)
-        assertEquals("部分工作", status.title)
-        assertEquals("1 个点位安装失败 · 点击查看检测", status.modeLabel)
-        assertEquals("1 项告警", status.badgeLabel)
+        assertEquals(Tx.of("main_home_status_partial"), status.title)
+        assertEquals(Tx.plural("main_home_mode_hooks_failed", 1), status.modeLabel)
+        assertEquals(Tx.plural("main_home_badge_warnings", 1), status.badgeLabel)
         assertTrue(status.showVersionSubtitle)
     }
 
@@ -106,7 +107,7 @@ class HomeStatusPresentationTest {
             romRecognized = true,
         )
         assertEquals(HomeStatusLevel.PARTIAL, unconfirmedChain.level)
-        assertEquals("官方策略链路待确认 · 点击查看检测", unconfirmedChain.modeLabel)
+        assertEquals(Tx.of("main_home_mode_chain_unconfirmed"), unconfirmedChain.modeLabel)
 
         val missingDoze = resolveHomeStatusPresentation(
             runtimeStatus = healthyRuntime(dozeReady = false),
@@ -114,7 +115,7 @@ class HomeStatusPresentationTest {
             romRecognized = true,
         )
         assertEquals(HomeStatusLevel.PARTIAL, missingDoze.level)
-        assertEquals("部分系统服务待捕获 · 点击查看检测", missingDoze.modeLabel)
+        assertEquals(Tx.of("main_home_mode_services_pending"), missingDoze.modeLabel)
     }
 
     @Test
@@ -129,9 +130,9 @@ class HomeStatusPresentationTest {
             romRecognized = true,
         )
         assertEquals(HomeStatusLevel.INACTIVE, disabled.level)
-        assertEquals("运行异常", disabled.title)
-        assertEquals("Millet 后端未启用 · 点击查看检测", disabled.modeLabel)
-        assertEquals("1 项异常", disabled.badgeLabel)
+        assertEquals(Tx.of("main_home_status_error"), disabled.title)
+        assertEquals(Tx.of("main_home_mode_backend_disabled"), disabled.modeLabel)
+        assertEquals(Tx.plural("main_home_badge_failed", 1), disabled.badgeLabel)
         assertTrue(disabled.showVersionSubtitle)
 
         val monitorsUnready = resolveHomeStatusPresentation(
@@ -144,8 +145,8 @@ class HomeStatusPresentationTest {
             romRecognized = true,
         )
         assertEquals(HomeStatusLevel.INACTIVE, monitorsUnready.level)
-        assertEquals("运行异常", monitorsUnready.title)
-        assertEquals("Millet Monitors 未注册 · 点击查看检测", monitorsUnready.modeLabel)
+        assertEquals(Tx.of("main_home_status_error"), monitorsUnready.title)
+        assertEquals(Tx.of("main_home_mode_monitors_unregistered"), monitorsUnready.modeLabel)
     }
 
     @Test
@@ -163,8 +164,8 @@ class HomeStatusPresentationTest {
             romRecognized = true,
         )
         assertEquals(HomeStatusLevel.INACTIVE, noRemote.level)
-        assertEquals("运行异常", noRemote.title)
-        assertEquals("框架缺少远程配置能力 · 点击查看检测", noRemote.modeLabel)
+        assertEquals(Tx.of("main_home_status_error"), noRemote.title)
+        assertEquals(Tx.of("main_home_mode_no_remote_prefs"), noRemote.modeLabel)
 
         val missingScope = resolveHomeStatusPresentation(
             runtimeStatus = healthyRuntime(),
@@ -179,7 +180,7 @@ class HomeStatusPresentationTest {
             romRecognized = true,
         )
         assertEquals(HomeStatusLevel.PARTIAL, missingScope.level)
-        assertEquals("LSPosed 作用域缺失 1 项 · 点击查看检测", missingScope.modeLabel)
+        assertEquals(Tx.plural("main_home_mode_scope_missing", 1), missingScope.modeLabel)
     }
 
     @Test
@@ -201,7 +202,7 @@ class HomeStatusPresentationTest {
             romRecognized = true,
         )
         assertEquals(HomeStatusLevel.PARTIAL, afterProbeUnconfirmed.level)
-        assertEquals("内核冻结证据待确认 · 点击查看检测", afterProbeUnconfirmed.modeLabel)
+        assertEquals(Tx.of("main_home_mode_kernel_unconfirmed"), afterProbeUnconfirmed.modeLabel)
     }
 
     @Test
@@ -218,8 +219,8 @@ class HomeStatusPresentationTest {
             romRecognized = true,
         )
         assertEquals(HomeStatusLevel.PARTIAL, greezeOnly.level)
-        assertEquals("部分工作", greezeOnly.title)
-        assertEquals("Greeze 已就绪 • PowerKeeper 未连接", greezeOnly.modeLabel)
+        assertEquals(Tx.of("main_home_status_partial"), greezeOnly.title)
+        assertEquals(Tx.of("main_home_mode_greeze_only"), greezeOnly.modeLabel)
         assertTrue(greezeOnly.showVersionSubtitle)
 
         val pkOnly = resolveHomeStatusPresentation(
@@ -231,8 +232,8 @@ class HomeStatusPresentationTest {
             romRecognized = true,
         )
         assertEquals(HomeStatusLevel.PARTIAL, pkOnly.level)
-        assertEquals("部分工作", pkOnly.title)
-        assertEquals("PowerKeeper 已连接 • Greeze 待就绪", pkOnly.modeLabel)
+        assertEquals(Tx.of("main_home_status_partial"), pkOnly.title)
+        assertEquals(Tx.of("main_home_mode_pk_only"), pkOnly.modeLabel)
         assertTrue(pkOnly.showVersionSubtitle)
     }
 
@@ -246,9 +247,9 @@ class HomeStatusPresentationTest {
         )
 
         assertEquals(HomeStatusLevel.WORKING, preCheck.level)
-        assertEquals("工作中", preCheck.title)
+        assertEquals(Tx.of("main_home_status_working"), preCheck.title)
         assertEquals("Greeze • PowerKeeper", preCheck.modeLabel)
-        assertEquals("已就绪", preCheck.badgeLabel)
+        assertEquals(Tx.of("main_ready"), preCheck.badgeLabel)
         assertTrue(preCheck.showVersionSubtitle)
     }
 
@@ -271,7 +272,7 @@ class HomeStatusPresentationTest {
             powerKeeperSettling = true,
         )
         assertEquals(HomeStatusLevel.WORKING, settling.level)
-        assertEquals("工作中", settling.title)
+        assertEquals(Tx.of("main_home_status_working"), settling.title)
         assertEquals("Greeze • PowerKeeper", settling.modeLabel)
 
         val settledStillDisconnected = resolveHomeStatusPresentation(
@@ -282,7 +283,7 @@ class HomeStatusPresentationTest {
             powerKeeperSettling = false,
         )
         assertEquals(HomeStatusLevel.PARTIAL, settledStillDisconnected.level)
-        assertEquals("Greeze 已就绪 • PowerKeeper 未连接", settledStillDisconnected.modeLabel)
+        assertEquals(Tx.of("main_home_mode_greeze_only"), settledStillDisconnected.modeLabel)
 
         val settlingWithSysHookFailure = resolveHomeStatusPresentation(
             runtimeStatus = transientMissingPk.copy(
@@ -312,9 +313,9 @@ class HomeStatusPresentationTest {
             romRecognized = true,
         )
         assertEquals(HomeStatusLevel.INACTIVE, offline.level)
-        assertEquals("未激活", offline.title)
-        assertEquals("服务未连接", offline.modeLabel)
-        assertEquals("未就绪", offline.badgeLabel)
+        assertEquals(Tx.of("main_home_status_inactive"), offline.title)
+        assertEquals(Tx.of("main_home_status_service_disconnected"), offline.modeLabel)
+        assertEquals(Tx.of("main_not_ready"), offline.badgeLabel)
         assertFalse(offline.showVersionSubtitle)
 
         val neither = resolveHomeStatusPresentation(
@@ -326,7 +327,7 @@ class HomeStatusPresentationTest {
             romRecognized = true,
         )
         assertEquals(HomeStatusLevel.INACTIVE, neither.level)
-        assertEquals("未激活", neither.title)
+        assertEquals(Tx.of("main_home_status_inactive"), neither.title)
         assertFalse(neither.showVersionSubtitle)
     }
 }

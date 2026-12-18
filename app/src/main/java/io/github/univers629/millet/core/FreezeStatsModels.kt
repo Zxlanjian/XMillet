@@ -4,9 +4,9 @@ package io.github.univers629.millet.core
  * 墓碑统计的时间窗口。
  */
 enum class StatsWindow(val label: String) {
-    TODAY("今天"),
-    WEEK("近 7 天"),
-    BOOT("开机以来"),
+    TODAY(Tx.of("stats_window_today")),
+    WEEK(Tx.of("stats_window_week")),
+    BOOT(Tx.of("stats_window_boot")),
 }
 
 /**
@@ -15,17 +15,17 @@ enum class StatsWindow(val label: String) {
  * 归类逻辑与 [FreezeReasonClassifier] 及 `FreezeGateHooks` 严格保持一致。
  */
 enum class WakeCategory(val label: String) {
-    USER_OPEN("前台活动"),
-    NETWORK("网络活动"),
-    BINDER("Binder 通信"),
-    BROADCAST("广播/通知"),
-    SCREEN_ON("亮屏"),
-    CHARGING("充电"),
-    OTHER("系统其他"),
-    MODULE_OPERATION("模块操作"),
-    LAUNCH_MODE("临时冻结恢复"),
-    ALARM("定时任务"),
-    SERVICE("后台服务");
+    USER_OPEN(Tx.of("stats_wake_user_open")),
+    NETWORK(Tx.of("stats_wake_network")),
+    BINDER(Tx.of("stats_wake_binder")),
+    BROADCAST(Tx.of("stats_wake_broadcast")),
+    SCREEN_ON(Tx.of("stats_wake_screen_on")),
+    CHARGING(Tx.of("stats_wake_charging")),
+    OTHER(Tx.of("stats_wake_other")),
+    MODULE_OPERATION(Tx.of("stats_wake_module_operation")),
+    LAUNCH_MODE(Tx.of("stats_wake_launch_mode")),
+    ALARM(Tx.of("stats_wake_alarm")),
+    SERVICE(Tx.of("stats_wake_service"));
 
     /** 系统启动加速暂冻归还或模块主动操作，不计入「后台唤醒」主统计。 */
     val isPassiveReturn: Boolean
@@ -42,23 +42,23 @@ enum class StatsEventOrigin { UNKNOWN, NATIVE, MODULE, LAUNCH_MODE, SNAPSHOT }
  * XMillet 拦截解冻所命中的规则。
  */
 enum class InterceptRule(val label: String) {
-    BLOCK_THAW("强力压制"),
-    IGNORE_NETWORK("忽略网络唤醒"),
-    FORBID_SYNC_BINDER("禁止同步 Binder"),
-    NO_CHARGE_THAW("禁止插电解冻"),
-    NO_SCREEN_ON_THAW("禁止亮屏解冻"),
-    HARD_RULE("广播硬规则"),
+    BLOCK_THAW(Tx.of("stats_rule_block_thaw")),
+    IGNORE_NETWORK(Tx.of("stats_rule_ignore_network")),
+    FORBID_SYNC_BINDER(Tx.of("stats_rule_forbid_sync_binder")),
+    NO_CHARGE_THAW(Tx.of("stats_rule_no_charge_thaw")),
+    NO_SCREEN_ON_THAW(Tx.of("stats_rule_no_screen_on_thaw")),
+    HARD_RULE(Tx.of("stats_rule_hard_rule")),
 }
 
 /**
  * 最近动态事件类型。
  */
 enum class StatsEventKind(val label: String) {
-    FREEZE("冻结"),
-    THAW("唤醒"),
-    INTERCEPT("已拦截"),
-    PROTECT("保护免冻"),
-    KILL_BLOCKED("阻止查杀"),
+    FREEZE(Tx.of("stats_event_freeze")),
+    THAW(Tx.of("stats_event_thaw")),
+    INTERCEPT(Tx.of("stats_event_intercept")),
+    PROTECT(Tx.of("stats_event_protect")),
+    KILL_BLOCKED(Tx.of("stats_event_kill_blocked")),
 }
 
 /**
