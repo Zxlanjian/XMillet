@@ -9,6 +9,7 @@ import io.github.univers629.millet.core.DeoptimizeTarget
 import io.github.univers629.millet.core.FreezeReasonClassifier
 import io.github.univers629.millet.core.GateDecision
 import io.github.univers629.millet.core.GateReason
+import io.github.univers629.millet.core.HookDecisions
 import io.github.univers629.millet.core.HookMode
 import io.github.univers629.millet.core.HookSpec
 import io.github.univers629.millet.core.InterceptRule
