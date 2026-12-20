@@ -53,6 +53,8 @@ XMillet 基于 Modern LibXposed API（API 102）同时注入两个系统作用�
 | `S43_LIST_APPS_INIT` | `com.miui.server.greeze.power.ListAppsManager#<init>` | `AFTER` | OS3–OS4 | 构造完成后记录类句柄并将主用户免冻白名单（`whiteAppSet`）差分同步进 `USE_DATA_WHITE_LIST`，按需触发云白名单屏蔽 |
 | `S44_WHITE_LIST_QUERY` | `com.miui.server.greeze.power.ListAppsManager#isInWhiteList` | `AFTER` | OS3–OS4 | 查询层补充主用户免冻白名单，使 `preCheckSystemApp` 与 `checkFilterWhitelist` 的 `WHITE_APP` 原因与模块策略一致 |
 | `S45_AUROGON_FILTER` | `com.miui.server.greeze.AurogonFilterManager#filter` | `BEFORE_AND_AFTER` | OS3–OS4 | `before` 对命中 `forceFreezeSet` 且非硬保护的受管 UID 剥离 `policy` 中的 `MSG_FILTER_NO_RESTRICT_CASE(64)`（仅跳过 `NO_RESTRICT_APP` 豁免，保留音视频/定位/前台等运行态安全位）；`after` 对含 64 位且命中 `whiteAppSet` 的受管 UID 改写为 `false` 并置位 `mContinueReason = 64`（仅对冻结主路径 `537029184` 计入保护统计） |
+| `S66_LM_TAKEOVER` | `com.miui.server.greeze.AurogonImmobulusMode#QuitLaunchModeAction` | `BEFORE` | OS1–OS4 | 接管 Launch Mode（启动加速）3 秒超时批量解冻：`timeout == true` 时把第三方、非系统、非前台、非白名单、非内置保护的 UID 从 `mQuitLaunchModeList` 摘除并保持冻结，后续唤醒仍由 `GateDecision` 裁决；`timeout == false`（LM finish）保持原生放行。受 `lmTakeover` 开关控制（默认开启），拦截计入 `InterceptRule.LM_TAKEOVER` |
+| `S67_SCREEN_OFF_DELAY` | `com.miui.server.greeze.power.ActionExecute#delayFreeze` | `BEFORE` | OS3–OS4 | OS4 移除 `FrozenAppController` / `BrightController` 后 P35/P36 的等价落点：`screen_off` 路径超过 5,000ms 的延迟钳位至 5,000ms，其他 reason 与更短延迟原样放行 |
 
 ### 4. 广播、WakeLock、查杀防护与双开 / 云白名单
 
@@ -135,6 +137,9 @@ XMillet 基于 Modern LibXposed API（API 102）同时注入两个系统作用�
 | --- | --- | --- | --- | --- |
 | `P1` | `PowerKeeperApplication#onCreate` | `BEFORE` | 全版本 | 建立至 `system_server` 的 Binder 双向链路并上报 `MILLET_NO_RESTRICT_APP` |
 | `P38_PK_BG_SERVICE_START` | `PowerKeeperBackgroundService#onStartCommand` | `AFTER` | 全版本 | 进程存活但尚未完成握手时按节流窗口在 IO 线程补发双向握手，已连时零 IPC 返回 |
+| `P39_SLEEP_MODE_CLEAR` | `com.miui.powerkeeper.statemachine.PhoneSleepModeController#clearApp` | `BEFORE` | OS4 | 睡眠模式退出清理后台的 OS4 落点（P11 `PowerCheckerController` 已移除）；`disableKill` 开启时短路原方法 |
+| `P40_PAD_SLEEP_MODE_CLEAR` | `com.miui.powerkeeper.statemachine.PadSleepModeController#clearApp` | `BEFORE` | OS4 | 平板睡眠模式清理后台，语义同 P39 |
+| `P41_TURBO_CLEAR` | `com.miui.powerkeeper.statemachine.DynamicTurboPowerHandler#clearApp` | `BEFORE` | OS4 | 动态性能模式清理后台，语义同 P39 |
 | `P2` | `MilletPolicy#<init>(Context)` | `BEFORE_AND_AFTER` | MIUI 14–OS2 | 捕获实例、清空内置 `musicApp` 列表，按 union 方式重放 6 组白/消息/强冻名单 |
 | `P3` | `MilletPolicy#dealCloudWhiteList` | `BEFORE` | MIUI 14–OS2 | 受 `blockCloudFrozenWhitelist` 控制，拦截官方云墓碑白名单载入 |
 | `P4` | `MilletPolicy#onCloudWhiteListChanged` | `BEFORE` | MIUI 14–OS2 | 拦截运行期云白名单热更新回调 |

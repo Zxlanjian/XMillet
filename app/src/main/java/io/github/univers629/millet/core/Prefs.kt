@@ -60,6 +60,13 @@ object PrefsKeys {
      */
     const val DEFER_FROZEN_PERIODIC = "deferFrozenPeriodic"
 
+    /**
+     * 接管系统 Launch Mode（LM）启动加速冻结：拦截 `AurogonImmobulusMode#QuitLaunchModeAction(true)`
+     * 的 3 秒超时批量解冻，把非白名单的第三方应用留在冻结态，由 XMillet 的冻结/解冻闸门统一裁决。
+     * 系统关键应用、白名单与前台应用仍按原生节奏放行。
+     */
+    const val LM_TAKEOVER = "lmTakeover"
+
     // 2. 应用策略目标集合：主用户包名或双开包名#999
     const val WHITE_APP_SET = "whiteAppSet"
     const val MESSAGE_APP_SET = "messageAppSet"
@@ -112,6 +119,7 @@ object PrefsKeys {
         POST_FREEZE_COMPACT,
         BLOCK_BG_WAKE,
         DEFER_FROZEN_PERIODIC,
+        LM_TAKEOVER,
         WHITE_APP_SET,
         MESSAGE_APP_SET,
         FORCE_FREEZE_SET,
@@ -150,6 +158,7 @@ object PrefsDefaults {
     const val POST_FREEZE_COMPACT = false
     const val BLOCK_BG_WAKE = true
     const val DEFER_FROZEN_PERIODIC = true
+    const val LM_TAKEOVER = true
 
     // Set<String> 默认值（保持 LinkedHashSet 顺序语义）
     val WHITE_APP_SET: Set<String> = emptySet()
@@ -189,6 +198,7 @@ object PrefsDefaults {
         PrefsKeys.POST_FREEZE_COMPACT -> POST_FREEZE_COMPACT
         PrefsKeys.BLOCK_BG_WAKE -> BLOCK_BG_WAKE
         PrefsKeys.DEFER_FROZEN_PERIODIC -> DEFER_FROZEN_PERIODIC
+        PrefsKeys.LM_TAKEOVER -> LM_TAKEOVER
         else -> false
     }
 
@@ -223,7 +233,7 @@ enum class PrefGroup(val keys: Set<String>) {
             PrefsKeys.POST_FREEZE_COMPACT,
             PrefsKeys.BLOCK_BG_WAKE,
             PrefsKeys.DEFER_FROZEN_PERIODIC,
-
+            PrefsKeys.LM_TAKEOVER,
         )
     ),
     DOZE_FLAGS(
@@ -281,6 +291,7 @@ data class PrefsSnapshot(
     val postFreezeCompact: Boolean = PrefsDefaults.POST_FREEZE_COMPACT,
     val blockBgWake: Boolean = PrefsDefaults.BLOCK_BG_WAKE,
     val deferFrozenPeriodic: Boolean = PrefsDefaults.DEFER_FROZEN_PERIODIC,
+    val lmTakeover: Boolean = PrefsDefaults.LM_TAKEOVER,
 
     // 4 个 Doze 布尔开关
     val dozeLog: Boolean = PrefsDefaults.DOZE_LOG,

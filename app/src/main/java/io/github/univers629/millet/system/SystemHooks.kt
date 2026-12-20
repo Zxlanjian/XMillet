@@ -167,6 +167,8 @@ object SystemHooks {
         FreezeGateHooks.buildS43ListAppsManagerInitHook(),
         FreezeGateHooks.buildS44WhiteListQueryHook(),
         FreezeGateHooks.buildS45AurogonFilterHook(),
+        FreezeGateHooks.buildS66LmTakeoverHook(),
+        FreezeGateHooks.buildS67ScreenOffDelayHook(),
         BroadcastAndDozeHooks.buildS9BroadcastSkipPolicyHook(),
         BroadcastAndDozeHooks.buildS9StaticBroadcastSkipHook(),
         BroadcastAndDozeHooks.buildS10BroadcastQueueDeliverHook(),

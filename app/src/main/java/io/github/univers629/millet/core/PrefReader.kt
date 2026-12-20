@@ -253,6 +253,7 @@ object PrefReader {
                 "postFreezeCompact=${snapshot.postFreezeCompact}, " +
                 "blockBgWake=${snapshot.blockBgWake}, " +
                 "deferPeriodic=${snapshot.deferFrozenPeriodic}, " +
+                "lmTakeover=${snapshot.lmTakeover}, " +
                 "enableDoze=${snapshot.enableDoze}, " +
                 "whiteAppSet=${snapshot.whiteAppSet.size}, " +
                 "messageAppSet=${snapshot.messageAppSet.size}, ignoreNetworkWake=${snapshot.ignoreNetworkWakeSet.size}, " +
@@ -316,7 +317,8 @@ object PrefReader {
                 freezeDualApp = getBooleanOrDefault(raw, PrefsKeys.FREEZE_DUAL_APP),
                 postFreezeCompact = getBooleanOrDefault(raw, PrefsKeys.POST_FREEZE_COMPACT),
                 blockBgWake = getBlockBgWakeOrLegacy(raw),
-                deferFrozenPeriodic = getBooleanOrDefault(raw, PrefsKeys.DEFER_FROZEN_PERIODIC)
+                deferFrozenPeriodic = getBooleanOrDefault(raw, PrefsKeys.DEFER_FROZEN_PERIODIC),
+                lmTakeover = getBooleanOrDefault(raw, PrefsKeys.LM_TAKEOVER)
             )
 
             PrefGroup.DOZE_FLAGS -> base.copy(
@@ -525,6 +527,7 @@ object PrefReader {
         postFreezeCompact = readUiBoolean(prefs, PrefsKeys.POST_FREEZE_COMPACT),
         blockBgWake = readUiBoolean(prefs, PrefsKeys.BLOCK_BG_WAKE),
         deferFrozenPeriodic = readUiBoolean(prefs, PrefsKeys.DEFER_FROZEN_PERIODIC),
+        lmTakeover = readUiBoolean(prefs, PrefsKeys.LM_TAKEOVER),
         dozeLog = readUiBoolean(prefs, PrefsKeys.DOZE_LOG),
         enableDoze = readUiBoolean(prefs, PrefsKeys.ENABLE_DOZE),
         skipStateCheck = readUiBoolean(prefs, PrefsKeys.SKIP_STATE_CHECK),

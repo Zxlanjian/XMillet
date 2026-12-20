@@ -286,4 +286,30 @@ class HookDecisionsTest {
             assertTrue(HookDecisions.shouldSkipFrozenBroadcast(action))
         }
     }
+
+    @Test
+    fun `shouldKeepFrozenOnLmTimeout keeps only managed non-system non-foreground apps`() {
+        val prefs = PrefsSnapshot(
+            lmTakeover = true,
+            whiteAppSet = setOf("com.example.white"),
+        )
+        // 第三方普通应用：保留冻结态
+        assertTrue(HookDecisions.shouldKeepFrozenOnLmTimeout(10360, "com.example.app", isSystemApp = false, isForeground = false, prefs))
+        // 关闭接管：一律放行原生 3 秒解冻
+        assertFalse(HookDecisions.shouldKeepFrozenOnLmTimeout(10360, "com.example.app", isSystemApp = false, isForeground = false, prefs.copy(lmTakeover = false)))
+        // 系统应用：原生放行
+        assertFalse(HookDecisions.shouldKeepFrozenOnLmTimeout(10093, "com.android.externalstorage", isSystemApp = true, isForeground = false, prefs))
+        // 前台应用：原生放行
+        assertFalse(HookDecisions.shouldKeepFrozenOnLmTimeout(10360, "com.example.app", isSystemApp = false, isForeground = true, prefs))
+        // 免冻白名单：原生放行
+        assertFalse(HookDecisions.shouldKeepFrozenOnLmTimeout(10360, "com.example.white", isSystemApp = false, isForeground = false, prefs))
+        // 内置保护：原生放行
+        assertFalse(HookDecisions.shouldKeepFrozenOnLmTimeout(10360, "com.tencent.soter.soterserver", isSystemApp = false, isForeground = false, prefs))
+        // 非受管 UID（<10000）：原生放行
+        assertFalse(HookDecisions.shouldKeepFrozenOnLmTimeout(1000, "android", isSystemApp = false, isForeground = false, prefs))
+        // 缺包名：无法判定，保守放行
+        assertFalse(HookDecisions.shouldKeepFrozenOnLmTimeout(10360, null, isSystemApp = false, isForeground = false, prefs))
+        // 双开应用（user 999）：同属受管 UID，保留冻结
+        assertTrue(HookDecisions.shouldKeepFrozenOnLmTimeout(99910360, "com.example.app", isSystemApp = false, isForeground = false, prefs))
+    }
 }

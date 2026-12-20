@@ -53,6 +53,8 @@
     <string name="settings_defer_periodic_title">Periodische Aufgaben im eingefrorenen Zustand aufschieben</string>
     <string name="settings_defer_periodic_summary">Bei Bildschirm aus und ohne Laden periodische Alarme, verkettete Jobs und automatische Synchronisierung aufschieben; bei Apps mit blockiertem Auftauen im Hintergrund oder erzwungenem Einfrieren werden auch einmalige Alarme aufgeschoben, um wiederholtes Aufwecken durch Heartbeats zu vermeiden</string>
     <string name="settings_doze_policy">Doze-Tiefschlaf-Richtlinie</string>
+    <string name="settings_lm_takeover_title">LM-Zeitlimit-Entfrierung übernehmen</string>
+    <string name="settings_lm_takeover_summary">Wenn der Startbeschleunigungsmodus Apps nach 3 Sekunden auftaut, bleiben Drittanbieter-Apps eingefroren und XMillet entscheidet über das Aufwecken; System- und Vordergrund-Apps sowie die Whitelist behalten das native Verhalten</string>
     <string name="settings_enable_doze_title">Erweiterte Doze-Energiesteuerung aktivieren</string>
     <string name="settings_enable_doze_summary">Bei Bildschirm aus und ohne Laden nach etwa 10 Sekunden versuchen, in den Tiefschlaf zu wechseln. Einschalten des Bildschirms oder Laden beendet den von diesem Modul erzwungenen Schlaf</string>
     <string name="settings_skip_state_check_title">Doze-Zwischenprüfungen der Sensoren überspringen</string>

@@ -171,6 +171,7 @@
     <string name="stats_rule_ignore_network">Ignore network wakeups</string>
     <string name="stats_rule_no_charge_thaw">No unfreeze on charging</string>
     <string name="stats_rule_no_screen_on_thaw">No unfreeze on screen on</string>
+    <string name="stats_rule_lm_takeover">LM timeout takeover</string>
     <string name="stats_sample_banner">You are viewing sample data (randomly generated, for UI preview only)</string>
     <string name="stats_sample_exit">Tap to exit</string>
     <string name="stats_screen_off">Screen off</string>

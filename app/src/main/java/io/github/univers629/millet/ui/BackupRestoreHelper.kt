@@ -62,7 +62,8 @@ object BackupRestoreHelper {
         PrefsKeys.FREEZE_DUAL_APP,
         PrefsKeys.POST_FREEZE_COMPACT,
         PrefsKeys.BLOCK_BG_WAKE,
-        PrefsKeys.DEFER_FROZEN_PERIODIC
+        PrefsKeys.DEFER_FROZEN_PERIODIC,
+        PrefsKeys.LM_TAKEOVER
     )
 
     private val STRING_SET_KEYS: List<String> = listOf(

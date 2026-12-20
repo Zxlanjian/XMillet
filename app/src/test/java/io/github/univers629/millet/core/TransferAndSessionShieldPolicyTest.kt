@@ -163,6 +163,9 @@ class TransferAndSessionShieldPolicyTest {
     fun `download and consolidated wake prefs keys and defaults are registered properly`() {
         assertTrue(PrefsKeys.BLOCK_BG_WAKE in PrefsKeys.ALL_KEYS)
         assertTrue(PrefsKeys.DEFER_FROZEN_PERIODIC in PrefsKeys.ALL_KEYS)
+        assertTrue(PrefsKeys.LM_TAKEOVER in PrefsKeys.ALL_KEYS)
+        assertEquals(PrefGroup.MILLET_FLAGS, PrefGroup.fromKey(PrefsKeys.LM_TAKEOVER))
+        assertTrue(PrefsDefaults.booleanDefault(PrefsKeys.LM_TAKEOVER))
         assertTrue(PrefsKeys.DOWNLOAD_PROTECT_SET in PrefsKeys.ALL_KEYS)
         assertEquals(PrefGroup.MILLET_FLAGS, PrefGroup.fromKey(PrefsKeys.BLOCK_BG_WAKE))
         assertEquals(PrefGroup.MILLET_FLAGS, PrefGroup.fromKey(PrefsKeys.DEFER_FROZEN_PERIODIC))

@@ -51,6 +51,7 @@ object FreezeGateHooks {
     private const val CLASS_LIST_APPS_MANAGER = "com.miui.server.greeze.power.ListAppsManager"
     private const val CLASS_POLICY_MAKER = "com.miui.server.greeze.power.PolicyMaker"
     private const val CLASS_AUROGON_FILTER_MANAGER = "com.miui.server.greeze.AurogonFilterManager"
+    private const val CLASS_ACTION_EXECUTE = "com.miui.server.greeze.power.ActionExecute"
 
     /** 统计边界深度超过该时长未更新，视为上次调用未配对退出，归零自愈。 */
     private const val STATS_DEPTH_STALE_NS = 200_000_000L
@@ -1406,6 +1407,128 @@ object FreezeGateHooks {
             null
         }
     }
+
+    /**
+     * S66（OS1–OS4）：AurogonImmobulusMode#QuitLaunchModeAction(boolean timeout)
+     *
+     * 系统 Launch Mode（启动加速）在 `triggerLaunchModeAction` 里把目标列表批量冻结 3 秒
+     * （`DomesticPolicyManager.time_launch_mode_timeout = 3000`），随后以
+     * `QuitLaunchModeAction(true)` → `thawUid(uid, 0x10, "launch_mode")` 批量解冻。
+     * `launch_mode` 属于官方允许原因，S20/S21 一律放行，于是 LM 每轮只冻结约 3 秒。
+     *
+     * 开启 `lmTakeover` 后，在 `timeout == true` 时把第三方、非系统、非前台、非白名单、
+     * 非内置保护的 UID 从 `mQuitLaunchModeList` 摘除，使其保持冻结，后续唤醒仍由 XMillet
+     * 的解冻闸门裁决（用户打开、推送、通知等路径不受影响）。`timeout == false` 的
+     * `LM finish`（切前台、状态栏展开、熄屏）保持原生放行。
+     */
+    fun buildS66LmTakeoverHook(): HookSpec = HookSpec(
+        id = "S66_LM_TAKEOVER",
+        name = "AurogonImmobulusMode#QuitLaunchModeAction",
+        targetClass = CLASS_AUROGON_MODE,
+        methodName = "QuitLaunchModeAction",
+        paramTypes = listOf(Boolean::class.javaPrimitiveType!!),
+        mode = HookMode.BEFORE,
+        before = { param ->
+            if (!SystemState.isGreezeReady) return@HookSpec
+            val timeout = param.args.getOrNull(0) as? Boolean ?: return@HookSpec
+            if (!timeout) return@HookSpec
+            val prefs = PrefReader.systemPrefs
+            if (!prefs.lmTakeover) return@HookSpec
+            @Suppress("UNCHECKED_CAST")
+            val list = try {
+                XReflect.getObjectField(param.thisObject, "mQuitLaunchModeList") as? MutableList<Any?>
+            } catch (_: Throwable) {
+                null
+            } ?: return@HookSpec
+            val kept = ArrayList<Any>(list.size)
+            val removed = ArrayList<Pair<Int, String?>>()
+            synchronized(list) {
+                for (item in list) {
+                    if (item == null) continue
+                    val uid = XReflect.getIntFieldOr(item, "mUid", default = -1)
+                    val pkg = try {
+                        XReflect.getObjectField(item, "mPackageName") as? String
+                    } catch (_: Throwable) {
+                        null
+                    }
+                    val isSystemApp = try {
+                        XReflect.findFieldOrNull(item.javaClass, "isSystemApp")?.getBoolean(item) ?: false
+                    } catch (_: Throwable) {
+                        false
+                    }
+                    val isForeground = uid > 0 && (
+                        SystemState.isUidGreezeForegroundForThaw(uid) ||
+                            SystemState.isPackageCurrentlyForeground(pkg)
+                        )
+                    if (HookDecisions.shouldKeepFrozenOnLmTimeout(uid, pkg, isSystemApp, isForeground, prefs)) {
+                        removed.add(uid to pkg)
+                    } else {
+                        kept.add(item)
+                    }
+                }
+                if (removed.isNotEmpty()) {
+                    list.clear()
+                    list.addAll(kept)
+                }
+            }
+            if (removed.isEmpty()) return@HookSpec
+            for ((uid, pkg) in removed) {
+                if (prefs.freezeStats) {
+                    FreezeStatsRecorder.recordIntercept(uid, InterceptRule.LM_TAKEOVER, "launch_mode", pkg)
+                }
+                if (prefs.isLog) {
+                    val merged = LogThrottle.acquire("lm-takeover|$uid")
+                    if (merged >= 0) {
+                        Logger.warn(
+                            "--系统[解冻uid]:${InterceptRule.LM_TAKEOVER.label},拒绝[launch_mode]超时解冻[${pkg ?: uid}]uid:$uid${LogThrottle.suffix(merged)}"
+                        )
+                    }
+                }
+            }
+        }
+    )
+
+    /**
+     * S67（OS3–OS4）：com.miui.server.greeze.power.ActionExecute#delayFreeze(Set, long, String, boolean)
+     *
+     * OS4 移除了 PowerKeeper 侧的 `FrozenAppController` / `BrightController`（P35 / P36 因此
+     * unsupported），息屏延迟冻结改由 system_server 的 `ActionExecute#delayFreeze` 统一调度。
+     * 这里把 `screen_off` 路径超过 5,000ms 的延迟钳位到 5,000ms（原生 `getScreenOffDelay`
+     * 在部分 ROM 为 62,000ms），是 P35/P36 在 OS4 上的等价落点；更短延迟与其他 reason 原样放行。
+     */
+    fun buildS67ScreenOffDelayHook(): HookSpec = HookSpec(
+        id = "S67_SCREEN_OFF_DELAY",
+        name = "ActionExecute#delayFreeze",
+        targetClass = CLASS_ACTION_EXECUTE,
+        methodName = "delayFreeze",
+        paramTypes = listOf(
+            Set::class.java,
+            Long::class.javaPrimitiveType!!,
+            String::class.java,
+            Boolean::class.javaPrimitiveType!!
+        ),
+        paramResolver = { _, clazz ->
+            clazz.declaredMethods.firstOrNull { m ->
+                m.name == "delayFreeze" &&
+                    m.parameterCount == 4 &&
+                    m.parameterTypes[0] == Set::class.java &&
+                    m.parameterTypes[1] == Long::class.javaPrimitiveType &&
+                    m.parameterTypes[2] == String::class.java &&
+                    m.parameterTypes[3] == Boolean::class.javaPrimitiveType
+            }?.parameterTypes?.toList()
+        },
+        mode = HookMode.BEFORE,
+        before = { param ->
+            val reason = param.args.getOrNull(2) as? String ?: return@HookSpec
+            if (reason != "screen_off") return@HookSpec
+            val delay = param.args.getOrNull(1) as? Long ?: return@HookSpec
+            if (delay <= HookDecisions.FAST_SCREEN_OFF_FREEZE_MS) return@HookSpec
+            param.args[1] = HookDecisions.FAST_SCREEN_OFF_FREEZE_MS.toLong()
+            if (PrefReader.systemPrefs.isLog) {
+                Logger.info("快速息屏冻结[ActionExecute]: 延迟从 ${delay}ms 缩短至 ${HookDecisions.FAST_SCREEN_OFF_FREEZE_MS}ms")
+            }
+        }
+    )
 
     fun buildS33PolicyMakerAllowFreezeHook(): HookSpec = HookSpec(
         id = "S33_POLICY_ALLOW_FREEZE",

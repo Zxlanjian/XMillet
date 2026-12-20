@@ -250,6 +250,32 @@ object HookDecisions {
         if (fastScreenOffFreeze && delayMs > FAST_SCREEN_OFF_FREEZE_MS) FAST_SCREEN_OFF_FREEZE_MS else delayMs
 
     /**
+     * S66：系统 Launch Mode（LM）3 秒超时批量解冻时，是否保留该 UID 的冻结态。
+     *
+     * LM 的 `QuitLaunchModeAction(true)` 会把本轮 `mQuitLaunchModeList` 中的应用全部解冻
+     * （`thawUid(..., "launch_mode")`），而 `launch_mode` 属于官方允许原因，现有解冻闸门一律放行，
+     * 导致每轮 LM 只冻结约 3 秒就解冻。开启 [PrefsSnapshot.lmTakeover] 后，把「第三方、非系统应用、
+     * 不在免冻白名单、不在前台、非内置保护」的目标从该列表摘除，保持冻结，由 XMillet 的解冻闸门
+     * 统一裁决后续唤醒（用户打开、通知、推送等仍走原有路径）。系统应用与前台/白名单保持原生节奏。
+     */
+    fun shouldKeepFrozenOnLmTimeout(
+        uid: Int,
+        packageName: String?,
+        isSystemApp: Boolean,
+        isForeground: Boolean,
+        prefs: PrefsSnapshot,
+    ): Boolean {
+        if (!prefs.lmTakeover) return false
+        if (isSystemApp) return false
+        if (!AppUidUtils.isManagedAppUid(uid)) return false
+        if (packageName.isNullOrBlank()) return false
+        if (isForeground) return false
+        if (AppUidUtils.containsPolicyTarget(prefs.whiteAppSet, packageName, uid)) return false
+        if (packageName in BuiltinProtect.FREEZE_EXEMPT_PACKAGES) return false
+        return true
+    }
+
+    /**
      * 判断当前包加载事件是否属于 `com.miui.powerkeeper` 主后台进程。
      *
      * MIUI 14 至 HyperOS 4 的电量与性能均存在短生命周期 `:ui` 子进程（承载省电策略设置页等），

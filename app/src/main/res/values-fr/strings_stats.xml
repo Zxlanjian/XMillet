@@ -171,6 +171,7 @@
     <string name="stats_rule_ignore_network">Ignorer les réveils réseau</string>
     <string name="stats_rule_no_charge_thaw">Pas de dégel à la mise en charge</string>
     <string name="stats_rule_no_screen_on_thaw">Pas de dégel à l\'allumage de l\'écran</string>
+    <string name="stats_rule_lm_takeover">Reprise du délai LM</string>
     <string name="stats_sample_banner">Données d\'exemple affichées (générées aléatoirement, pour l\'aperçu de l\'interface uniquement)</string>
     <string name="stats_sample_exit">Appuyer pour quitter</string>
     <string name="stats_screen_off">Écran éteint</string>

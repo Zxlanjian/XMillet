@@ -79,6 +79,9 @@ object PowerKeeperHooks {
     private const val CLASS_FORCE_DOZE_CONTROLLER = "com.miui.powerkeeper.statemachine.ForceDozeController"
     private const val CLASS_MILLET_UTILS = "com.miui.powerkeeper.millet.MilletUtils"
     private const val CLASS_MILLET_CONFIG = "com.miui.powerkeeper.millet.MilletConfig"
+    private const val CLASS_PHONE_SLEEP_MODE_CONTROLLER = "com.miui.powerkeeper.statemachine.PhoneSleepModeController"
+    private const val CLASS_PAD_SLEEP_MODE_CONTROLLER = "com.miui.powerkeeper.statemachine.PadSleepModeController"
+    private const val CLASS_DYNAMIC_TURBO_POWER_HANDLER = "com.miui.powerkeeper.statemachine.DynamicTurboPowerHandler"
 
     /**
      * `GlobalFeatureConfigureHelper#updateGlobalConfigure` 中按独立云白名单开关过滤的键。
@@ -213,6 +216,9 @@ object PowerKeeperHooks {
             buildP34ClusterDualAppHook(classLoader),
             buildP35FastScreenOffFreezeHook(),
             buildP36BrightFrozenThawHook(),
+            buildP39SleepModeClearAppHook(),
+            buildP40PadSleepModeClearAppHook(),
+            buildP41DynamicTurboClearAppHook(),
         )
         // 按当前 ROM 版本的能力过滤点位：目标类/方法在本版本不存在时跳过，
         // 既不会让安装器抛 ClassNotFound/NoSuchMethod，也不会把「本版本没有的功能」误报成 Hook 失败。
@@ -1206,6 +1212,60 @@ object PowerKeeperHooks {
             param.result = decided
             if (prefs.isLog) {
                 Logger.info("应用集群控制放行双开应用 uid=$uid freezeDualApp=$decided")
+            }
+        }
+    )
+
+    /**
+     * P39（OS4）：PhoneSleepModeController#clearApp()
+     *
+     * OS4 移除了 `PowerCheckerController`（P11 因此 unsupported），睡眠模式退出时的后台清理
+     * 改由 `PhoneSleepModeController#clearApp` 直接下发 `ProcessManager.kill(ProcessConfig 15)`。
+     * 开启 `disableKill` 时这里短路原方法，与 P11/P12–P14 的「禁止息屏与夜间清理后台」语义一致。
+     */
+    private fun buildP39SleepModeClearAppHook(): HookSpec = HookSpec(
+        id = "P39_SLEEP_MODE_CLEAR",
+        name = "PhoneSleepModeController#clearApp",
+        targetClass = CLASS_PHONE_SLEEP_MODE_CONTROLLER,
+        methodName = "clearApp",
+        paramTypes = emptyList(),
+        mode = HookMode.BEFORE,
+        before = { param ->
+            if (PrefReader.powerKeeperPrefs.disableKill) {
+                param.result = null
+                Logger.warn("阻止执行睡眠模式清理后台(PhoneSleepModeController)")
+            }
+        }
+    )
+
+    /** P40（OS4）：PadSleepModeController#clearApp() —— 平板睡眠模式清理后台，语义同 P39。 */
+    private fun buildP40PadSleepModeClearAppHook(): HookSpec = HookSpec(
+        id = "P40_PAD_SLEEP_MODE_CLEAR",
+        name = "PadSleepModeController#clearApp",
+        targetClass = CLASS_PAD_SLEEP_MODE_CONTROLLER,
+        methodName = "clearApp",
+        paramTypes = emptyList(),
+        mode = HookMode.BEFORE,
+        before = { param ->
+            if (PrefReader.powerKeeperPrefs.disableKill) {
+                param.result = null
+                Logger.warn("阻止执行睡眠模式清理后台(PadSleepModeController)")
+            }
+        }
+    )
+
+    /** P41（OS4）：DynamicTurboPowerHandler#clearApp() —— 动态性能模式清理后台，语义同 P39。 */
+    private fun buildP41DynamicTurboClearAppHook(): HookSpec = HookSpec(
+        id = "P41_TURBO_CLEAR",
+        name = "DynamicTurboPowerHandler#clearApp",
+        targetClass = CLASS_DYNAMIC_TURBO_POWER_HANDLER,
+        methodName = "clearApp",
+        paramTypes = emptyList(),
+        mode = HookMode.BEFORE,
+        before = { param ->
+            if (PrefReader.powerKeeperPrefs.disableKill) {
+                param.result = null
+                Logger.warn("阻止执行性能模式清理后台(DynamicTurboPowerHandler)")
             }
         }
     )

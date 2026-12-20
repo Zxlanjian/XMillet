@@ -171,6 +171,7 @@
     <string name="stats_rule_ignore_network">忽略网络唤醒</string>
     <string name="stats_rule_no_charge_thaw">禁止插电解冻</string>
     <string name="stats_rule_no_screen_on_thaw">禁止亮屏解冻</string>
+    <string name="stats_rule_lm_takeover">接管启动加速解冻</string>
     <string name="stats_sample_banner">当前显示的是示例数据（随机生成，仅用于界面预览）</string>
     <string name="stats_sample_exit">点按退出</string>
     <string name="stats_screen_off">息屏</string>
