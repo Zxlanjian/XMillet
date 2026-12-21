@@ -225,7 +225,6 @@ fun SettingsContent(
     val postFreezeCompact = prefs.postFreezeCompact
     val blockBgWake = prefs.blockBgWake
     val deferFrozenPeriodic = prefs.deferFrozenPeriodic
-    val lmTakeover = prefs.lmTakeover
     val isLog = prefs.isLog
     val simplifyLog = prefs.simplifyLog
     val enableDoze = prefs.enableDoze
@@ -567,8 +566,7 @@ fun SettingsContent(
                                 summary = stringResource(R.string.settings_enabled_count, listOf(
                                     blockBgWake,
                                     deferFrozenPeriodic,
-                                    lmTakeover,
-                                ).count { it }, 3),
+                                ).count { it }, 2),
                                 icon = XMilletIcons.Snowflake,
                             ) {
                             SwitchPreference(
@@ -602,20 +600,6 @@ fun SettingsContent(
                                 summary = stringResource(R.string.settings_defer_periodic_summary),
                                 checked = deferFrozenPeriodic,
                                 onCheckedChange = { onSetBooleanPref(PrefsKeys.DEFER_FROZEN_PERIODIC, it) },
-                            )
-                            SwitchPreference(
-                                startAction = {
-                                    Icon(
-                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.PlayArrow),
-                                        contentDescription = null,
-                                        modifier = Modifier.padding(end = 8.dp).size(24.dp),
-                                        tint = colorScheme.onBackground,
-                                    )
-                                },
-                                title = stringResource(R.string.settings_lm_takeover_title),
-                                summary = stringResource(R.string.settings_lm_takeover_summary),
-                                checked = lmTakeover,
-                                onCheckedChange = { onSetBooleanPref(PrefsKeys.LM_TAKEOVER, it) },
                             )
                             }
                             FoldablePreferenceSection(

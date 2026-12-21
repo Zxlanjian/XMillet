@@ -171,7 +171,6 @@
     <string name="stats_rule_ignore_network">Netzwerk-Weckvorgänge ignorieren</string>
     <string name="stats_rule_no_charge_thaw">Kein Auftauen beim Laden</string>
     <string name="stats_rule_no_screen_on_thaw">Kein Auftauen bei Bildschirm an</string>
-    <string name="stats_rule_lm_takeover">Übernahme des LM-Zeitlimits</string>
     <string name="stats_sample_banner">Sie sehen Beispieldaten (zufällig erzeugt, nur zur UI-Vorschau)</string>
     <string name="stats_sample_exit">Zum Beenden tippen</string>
     <string name="stats_screen_off">Bildschirm aus</string>

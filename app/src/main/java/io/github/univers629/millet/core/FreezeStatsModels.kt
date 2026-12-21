@@ -47,7 +47,6 @@ enum class InterceptRule(val label: String) {
     FORBID_SYNC_BINDER(Tx.of("stats_rule_forbid_sync_binder")),
     NO_CHARGE_THAW(Tx.of("stats_rule_no_charge_thaw")),
     NO_SCREEN_ON_THAW(Tx.of("stats_rule_no_screen_on_thaw")),
-    LM_TAKEOVER(Tx.of("stats_rule_lm_takeover")),
     HARD_RULE(Tx.of("stats_rule_hard_rule")),
 }
 

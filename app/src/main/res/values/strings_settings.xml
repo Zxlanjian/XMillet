@@ -53,8 +53,6 @@
     <string name="settings_defer_periodic_title">Defer periodic tasks while frozen</string>
     <string name="settings_defer_periodic_summary">When the screen is off and not charging, defer periodic alarms, chained jobs and auto-sync; for apps with background unfreeze blocked or forced freezing, one-shot alarms are also deferred to avoid repeated heartbeat wakeups</string>
     <string name="settings_doze_policy">Doze deep sleep policy</string>
-    <string name="settings_lm_takeover_title">Take over Launch Mode unfreeze</string>
-    <string name="settings_lm_takeover_summary">When the system launch-acceleration mode unfreezes apps after its 3-second window, keep third-party apps frozen and let XMillet decide their wakeups; system apps, foreground apps and whitelist entries keep the native behaviour</string>
     <string name="settings_enable_doze_title">Enable enhanced Doze power control</string>
     <string name="settings_enable_doze_summary">When the screen is off and not charging, try to enter deep sleep after about 10 seconds. Turning the screen on or charging exits the forced sleep started by this module</string>
     <string name="settings_skip_state_check_title">Skip Doze intermediate sensing checks</string>

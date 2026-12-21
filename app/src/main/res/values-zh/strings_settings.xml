@@ -53,8 +53,6 @@
     <string name="settings_defer_periodic_title">冻结时延后周期任务</string>
     <string name="settings_defer_periodic_summary">延后息屏未充电时周期 Alarm、链式 Job 与自动同步；禁止后台解冻或强制冻结的应用，其单次 Alarm 也一并延后，避免心跳闹钟反复唤醒</string>
     <string name="settings_doze_policy">Doze 深度睡眠策略</string>
-    <string name="settings_lm_takeover_title">接管启动加速（LM）超时解冻</string>
-    <string name="settings_lm_takeover_summary">系统启动加速模式 3 秒后批量解冻时，保留第三方应用冻结态，改由 XMillet 解冻闸门裁决后续唤醒；系统应用、前台应用与免冻白名单保持原生行为</string>
     <string name="settings_enable_doze_title">启用 Doze 省电控制增强</string>
     <string name="settings_enable_doze_summary">息屏且未充电时，约 10 秒后尝试进入深度睡眠。亮屏或充电时，退出本模块开启的强制睡眠</string>
     <string name="settings_skip_state_check_title">跳过 Doze 中间传感检查</string>
