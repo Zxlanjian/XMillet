@@ -606,7 +606,7 @@ fun SettingsContent(
                             SwitchPreference(
                                 startAction = {
                                     Icon(
-                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Waiting),
+                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Refresh),
                                         contentDescription = null,
                                         modifier = Modifier.padding(end = 8.dp).size(24.dp),
                                         tint = colorScheme.onBackground,
