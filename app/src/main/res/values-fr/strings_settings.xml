@@ -54,7 +54,7 @@
     <string name="settings_defer_periodic_summary">Écran éteint et hors charge, diffère les alarmes périodiques, les jobs en chaîne et la synchronisation automatique ; pour les applications dont le dégel en arrière-plan est bloqué ou le gel forcé, les alarmes ponctuelles sont aussi différées pour éviter les réveils répétés</string>
     <string name="settings_doze_policy">Stratégie de veille profonde Doze</string>
     <string name="settings_lm_takeover_title">Prendre en charge le dégel du mode lancement</string>
-    <string name="settings_lm_takeover_summary">Lorsque le mode d\'accélération du lancement dégèle les applications après 3 secondes, garder les applications tierces gelées et laisser XMillet décider de leur réveil ; les applications système, au premier plan et la liste blanche conservent le comportement natif</string>
+    <string name="settings_lm_takeover_summary">Lorsque le mode d'accélération du lancement dégèle les applications après 3 secondes, garder les applications tierces gelées et laisser XMillet décider de leur réveil ; les applications système, au premier plan et la liste blanche conservent le comportement natif</string>
     <string name="settings_enable_doze_title">Activer le contrôle Doze renforcé</string>
     <string name="settings_enable_doze_summary">Écran éteint et hors charge, tente d\'entrer en veille profonde après environ 10 secondes. Allumer l\'écran ou brancher le chargeur quitte la veille forcée lancée par ce module</string>
     <string name="settings_skip_state_check_title">Ignorer les vérifications intermédiaires de Doze</string>
